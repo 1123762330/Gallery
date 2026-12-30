@@ -5,10 +5,12 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.beGone
+import org.fossify.commons.extensions.isMediaFile
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.gallery.R
 import org.fossify.gallery.crypto.EncryptFileDialogHelper
+import org.fossify.gallery.crypto.MyFileEncryptCodec
 import org.fossify.gallery.databinding.DialogDecryptPasswordBinding
 import org.fossify.gallery.databinding.DialogVaultCreateBinding
 import java.io.File
@@ -62,11 +64,69 @@ object VaultMoveHelper {
         }
     }
 
+    fun moveFoldersToNamedVault(
+        activity: BaseSimpleActivity,
+        folderPaths: List<String>,
+        onCompleted: (movedCount: Int) -> Unit,
+    ) {
+        if (folderPaths.isEmpty()) return
+        if (!EncryptFileDialogHelper.ensureAllFilesAccessOrPrompt(activity)) return
+
+        ensureBackgroundThread {
+            val mediaPaths = ArrayList<String>()
+            val sourceFolders = ArrayList<File>()
+            for (folderPath in folderPaths) {
+                val dir = File(folderPath)
+                if (!dir.exists() || !dir.isDirectory) continue
+                sourceFolders.add(dir)
+                dir.listFiles()?.forEach { child ->
+                    if (
+                        child.isFile &&
+                        !child.name.startsWith('.') &&
+                        !MyFileEncryptCodec.isEncryptedFileName(child.name) &&
+                        child.absolutePath.isMediaFile()
+                    ) {
+                        mediaPaths.add(child.absolutePath)
+                    }
+                }
+            }
+
+            activity.runOnUiThread {
+                if (mediaPaths.isEmpty()) {
+                    activity.toast(R.string.vault_folder_empty_media)
+                    return@runOnUiThread
+                }
+                val defaultVaultName = sourceFolders.firstOrNull()?.name.orEmpty()
+                showCreateVaultDialog(activity, defaultName = defaultVaultName) { meta, unlocked ->
+                    VaultSession.put(unlocked)
+                    executeImport(activity, meta, unlocked, mediaPaths) { moved ->
+                        if (moved > 0) {
+                            ensureBackgroundThread {
+                                sourceFolders.forEach { folder ->
+                                    val remaining = folder.listFiles()?.filter { it.name != ".nomedia" }.orEmpty()
+                                    if (remaining.isEmpty()) {
+                                        folder.deleteRecursively()
+                                    }
+                                }
+                            }
+                        }
+                        onCompleted(moved)
+                    }
+                }
+            }
+        }
+    }
+
     fun showCreateVaultDialog(
         activity: BaseSimpleActivity,
+        defaultName: String = "",
         onCreated: (VaultMeta, UnlockedVaultKey) -> Unit,
     ) {
         val b = DialogVaultCreateBinding.inflate(LayoutInflater.from(activity))
+        if (defaultName.isNotEmpty()) {
+            b.vaultCreateName.setText(defaultName)
+            b.vaultCreateName.setSelection(defaultName.length)
+        }
         EncryptFileDialogHelper.applyPasswordMask(b.vaultCreatePassword, false)
         EncryptFileDialogHelper.applyPasswordMask(b.vaultCreatePasswordConfirm, false)
         b.vaultCreateShowPassword.setOnCheckedChangeListener { _, checked ->

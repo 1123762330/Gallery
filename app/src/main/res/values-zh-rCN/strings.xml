@@ -417,4 +417,5 @@
     <string name="vault_processing">正在处理…</string>
     <string name="vault_viewer_prev">上一张</string>
     <string name="vault_viewer_next">下一张</string>
+    <string name="vault_folder_empty_media">该相册中没有可移入的媒体文件</string>
 </resources>

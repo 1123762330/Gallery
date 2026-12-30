@@ -106,6 +106,7 @@ import org.fossify.gallery.helpers.TYPE_VIDEOS
 import org.fossify.gallery.interfaces.DirectoryOperationsListener
 import org.fossify.gallery.models.AlbumCover
 import org.fossify.gallery.models.Directory
+import org.fossify.gallery.vault.VaultMoveHelper
 import java.io.File
 import java.util.Collections
 
@@ -185,6 +186,8 @@ class DirectoryAdapter(
             findItem(R.id.cab_unlock).isVisible = selectedPaths.any { config.isFolderProtected(it) }
             findItem(R.id.cab_move_to_private).isVisible =
                 (!isRPlus() || isExternalStorageManager()) && selectedPaths.any { it != FAVORITES && it != RECYCLE_BIN }
+            findItem(R.id.cab_move_folder_to_vault).isVisible =
+                selectedPaths.any { it != FAVORITES && it != RECYCLE_BIN }
 
             findItem(R.id.cab_empty_recycle_bin).isVisible = isOneItemSelected && selectedPaths.first() == RECYCLE_BIN
             findItem(R.id.cab_empty_disable_recycle_bin).isVisible = isOneItemSelected && selectedPaths.first() == RECYCLE_BIN
@@ -214,6 +217,7 @@ class DirectoryAdapter(
             R.id.cab_hide -> toggleFoldersVisibility(true)
             R.id.cab_unhide -> toggleFoldersVisibility(false)
             R.id.cab_move_to_private -> moveSelectedFoldersToPrivate()
+            R.id.cab_move_folder_to_vault -> moveSelectedFoldersToVault()
             R.id.cab_exclude -> tryExcludeFolder()
             R.id.cab_lock -> tryLockFolder()
             R.id.cab_unlock -> unlockFolder()
@@ -496,6 +500,21 @@ class DirectoryAdapter(
             }
             activity.runOnUiThread {
                 activity.toast(R.string.private_folder_added_toast)
+                finishActMode()
+                listener?.refreshItems()
+            }
+        }
+    }
+
+    private fun moveSelectedFoldersToVault() {
+        val selectedPaths = getSelectedPaths()
+            .filter { it != PATH && it != RECYCLE_BIN && it != FAVORITES }
+        if (selectedPaths.isEmpty()) {
+            finishActMode()
+            return
+        }
+        VaultMoveHelper.moveFoldersToNamedVault(activity, selectedPaths) { moved ->
+            if (moved > 0) {
                 finishActMode()
                 listener?.refreshItems()
             }
