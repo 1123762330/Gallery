@@ -988,6 +988,10 @@ class SettingsActivity : SimpleActivity() {
                 put(THUMBNAIL_SPACING, config.thumbnailSpacing)
                 put(FILE_ROUNDED_CORNERS, config.fileRoundedCorners)
                 put(SEARCH_ALL_FILES_BY_DEFAULT, config.searchAllFilesByDefault)
+                put(CUSTOM_FOLDERS_ORDER, config.customFoldersOrder)
+                put(CUSTOM_PARENT_GROUP_FOLDERS, TextUtils.join("|||", config.customParentGroupFolders.sorted()))
+                put(PRIVATE_FOLDERS, TextUtils.join("|||", config.privateFolders.sorted()))
+                put(VAULT_STORAGE_DIR, config.vaultStorageDir)
             }
 
             exportSettings(configItems)
@@ -1133,6 +1137,34 @@ class SettingsActivity : SimpleActivity() {
                 THUMBNAIL_SPACING -> config.thumbnailSpacing = value.toInt()
                 FILE_ROUNDED_CORNERS -> config.fileRoundedCorners = value.toBoolean()
                 SEARCH_ALL_FILES_BY_DEFAULT -> config.searchAllFilesByDefault = value.toBoolean()
+                CUSTOM_FOLDERS_ORDER -> config.customFoldersOrder = value.toString()
+                CUSTOM_PARENT_GROUP_FOLDERS -> {
+                    val imported = value.toString()
+                        .split("|||")
+                        .map { it.trim().trimEnd('/') }
+                        .filter { it.isNotEmpty() }
+                        .toMutableSet()
+                    config.customParentGroupFolders = imported
+                }
+
+                PRIVATE_FOLDERS -> {
+                    val imported = value.toString()
+                        .split("|||")
+                        .map { it.trim().trimEnd('/') }
+                        .filter { it.isNotEmpty() }
+                    imported.forEach { folderPath ->
+                        PrivateFoldersStore.markPrivate(this, folderPath)
+                    }
+                    ensureBackgroundThread {
+                        imported.forEach { folderPath ->
+                            if (File(folderPath).isDirectory) {
+                                addNoMedia(folderPath) {}
+                            }
+                        }
+                    }
+                }
+
+                VAULT_STORAGE_DIR -> config.vaultStorageDir = value.toString()
                 ALBUM_COVERS -> {
                     val existingCovers = config.parseAlbumCovers()
                     val existingCoverPaths = existingCovers.map { it.path }.toMutableList() as ArrayList<String>
