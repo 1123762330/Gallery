@@ -43,6 +43,7 @@ import org.fossify.gallery.databinding.ItemVaultCardBinding
 import org.fossify.gallery.databinding.ItemVaultMediaBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.launchGrantAllFilesIntent
+import org.fossify.gallery.helpers.GateAuthHelper
 import org.fossify.gallery.vault.UnlockedVaultKey
 import org.fossify.gallery.vault.VaultEngine
 import org.fossify.gallery.vault.VaultItem
@@ -160,11 +161,12 @@ class VaultActivity : SimpleActivity() {
     }
 
     private fun promptMainGateUnlock() {
-        SecurityDialog(
-            this,
-            config.vaultGatePasswordHash,
-            config.vaultGateProtectionType,
-        ) { _, _, success ->
+        GateAuthHelper.authenticate(
+            activity = this,
+            title = getString(R.string.vault_title),
+            requiredHash = config.vaultGatePasswordHash,
+            protectionType = config.vaultGateProtectionType,
+        ) { success ->
             if (success) {
                 isGateUnlocked = true
                 binding.vaultContent.beVisible()
@@ -193,12 +195,13 @@ class VaultActivity : SimpleActivity() {
             return
         }
 
-        SecurityDialog(
-            this,
-            config.vaultGatePasswordHash,
-            config.vaultGateProtectionType,
-        ) { _, _, verified ->
-            if (!verified) return@SecurityDialog
+        GateAuthHelper.authenticate(
+            activity = this,
+            title = getString(R.string.vault_title),
+            requiredHash = config.vaultGatePasswordHash,
+            protectionType = config.vaultGateProtectionType,
+        ) { verified ->
+            if (!verified) return@authenticate
             AlertDialog.Builder(this)
                 .setTitle(R.string.vault_gate_lock_settings)
                 .setItems(

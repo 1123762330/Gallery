@@ -45,6 +45,7 @@ import org.fossify.gallery.databinding.ItemEncryptedEntryBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.getCachedDirectories
 import org.fossify.gallery.extensions.launchGrantAllFilesIntent
+import org.fossify.gallery.helpers.GateAuthHelper
 import org.fossify.gallery.models.Directory
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -119,11 +120,12 @@ class EncryptedFilesActivity : SimpleActivity() {
     }
 
     private fun promptGateUnlock() {
-        SecurityDialog(
-            this,
-            config.encryptedFilesPasswordHash,
-            config.encryptedFilesProtectionType,
-        ) { _, _, success ->
+        GateAuthHelper.authenticate(
+            activity = this,
+            title = getString(R.string.encrypted_files_title),
+            requiredHash = config.encryptedFilesPasswordHash,
+            protectionType = config.encryptedFilesProtectionType,
+        ) { success ->
             if (success) {
                 isUnlocked = true
                 binding.encryptedContentHolder.beVisible()
@@ -168,12 +170,13 @@ class EncryptedFilesActivity : SimpleActivity() {
             return
         }
 
-        SecurityDialog(
-            this,
-            config.encryptedFilesPasswordHash,
-            config.encryptedFilesProtectionType,
-        ) { _, _, verified ->
-            if (!verified) return@SecurityDialog
+        GateAuthHelper.authenticate(
+            activity = this,
+            title = getString(R.string.encrypted_files_title),
+            requiredHash = config.encryptedFilesPasswordHash,
+            protectionType = config.encryptedFilesProtectionType,
+        ) { verified ->
+            if (!verified) return@authenticate
             AlertDialog.Builder(this)
                 .setTitle(R.string.encrypted_lock_settings)
                 .setItems(

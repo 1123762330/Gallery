@@ -35,6 +35,7 @@ import org.fossify.gallery.extensions.addNoMedia
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.removeNoMedia
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.GateAuthHelper
 import org.fossify.gallery.helpers.PrivateFoldersStore
 
 class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
@@ -81,11 +82,12 @@ class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
     }
 
     private fun promptGateUnlock() {
-        SecurityDialog(
-            this,
-            config.privateFoldersPasswordHash,
-            config.privateFoldersProtectionType,
-        ) { _, _, success ->
+        GateAuthHelper.authenticate(
+            activity = this,
+            title = getString(R.string.private_folders_title),
+            requiredHash = config.privateFoldersPasswordHash,
+            protectionType = config.privateFoldersProtectionType,
+        ) { success ->
             if (success) {
                 isUnlocked = true
                 binding.manageFoldersHolder.beVisible()
@@ -114,12 +116,13 @@ class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
             return
         }
 
-        SecurityDialog(
-            this,
-            config.privateFoldersPasswordHash,
-            config.privateFoldersProtectionType,
-        ) { _, _, verified ->
-            if (!verified) return@SecurityDialog
+        GateAuthHelper.authenticate(
+            activity = this,
+            title = getString(R.string.private_folders_title),
+            requiredHash = config.privateFoldersPasswordHash,
+            protectionType = config.privateFoldersProtectionType,
+        ) { verified ->
+            if (!verified) return@authenticate
             AlertDialog.Builder(this)
                 .setTitle(R.string.encrypted_lock_settings)
                 .setItems(
