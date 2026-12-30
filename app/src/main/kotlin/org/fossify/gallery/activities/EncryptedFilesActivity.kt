@@ -86,13 +86,11 @@ class EncryptedFilesActivity : SimpleActivity() {
         setupToolbarMenu()
         setupControls()
 
-        if (config.isEncryptedFilesPasswordProtectionOn && config.encryptedFilesPasswordHash.isNotEmpty()) {
-            binding.encryptedContentHolder.beGone()
+        binding.encryptedContentHolder.beGone()
+        if (config.isEncryptedFilesPasswordProtectionOn) {
             promptGateUnlock()
         } else {
-            isUnlocked = true
-            binding.encryptedContentHolder.beVisible()
-            refreshAllData()
+            promptInitialLockSetup()
         }
     }
 
@@ -116,6 +114,31 @@ class EncryptedFilesActivity : SimpleActivity() {
             return true
         }
         return false
+    }
+
+    private fun promptInitialLockSetup() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.encrypted_setup_lock_title)
+            .setMessage(R.string.encrypted_setup_lock_msg)
+            .setCancelable(false)
+            .setPositiveButton(R.string.encrypted_setup_lock_now) { _, _ ->
+                SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
+                    if (success) {
+                        config.isEncryptedFilesPasswordProtectionOn = true
+                        config.encryptedFilesPasswordHash = hash
+                        config.encryptedFilesProtectionType = type
+                        isUnlocked = true
+                        binding.encryptedContentHolder.beVisible()
+                        refreshAllData()
+                    } else {
+                        finish()
+                    }
+                }
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ ->
+                finish()
+            }
+            .show()
     }
 
     private fun promptGateUnlock() {
@@ -142,7 +165,7 @@ class EncryptedFilesActivity : SimpleActivity() {
                     true
                 }
                 R.id.menu_encrypted_lock_settings -> {
-                    toggleIndependentGateLock()
+                    changeIndependentGateLock()
                     true
                 }
                 else -> false
@@ -150,24 +173,28 @@ class EncryptedFilesActivity : SimpleActivity() {
         }
     }
 
-    private fun toggleIndependentGateLock() {
-        val enabled = config.isEncryptedFilesPasswordProtectionOn
-        val tabToShow = if (enabled) config.encryptedFilesProtectionType else SHOW_ALL_TABS
-        SecurityDialog(this, config.encryptedFilesPasswordHash, tabToShow) { hash, type, success ->
-            if (success) {
-                val nowEnabled = !enabled
-                config.isEncryptedFilesPasswordProtectionOn = nowEnabled
-                config.encryptedFilesPasswordHash = if (nowEnabled) hash else ""
-                config.encryptedFilesProtectionType = type
-                if (nowEnabled) {
-                    val confirmMsg = if (type == PROTECTION_FINGERPRINT) {
+    private fun changeIndependentGateLock() {
+        if (!config.isEncryptedFilesPasswordProtectionOn) {
+            promptInitialLockSetup()
+            return
+        }
+        SecurityDialog(
+            this,
+            config.encryptedFilesPasswordHash,
+            config.encryptedFilesProtectionType,
+        ) { _, _, verified ->
+            if (!verified) return@SecurityDialog
+            SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
+                if (setSuccess) {
+                    config.isEncryptedFilesPasswordProtectionOn = true
+                    config.encryptedFilesPasswordHash = newHash
+                    config.encryptedFilesProtectionType = newType
+                    val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
                         org.fossify.commons.R.string.fingerprint_setup_successfully
                     } else {
                         org.fossify.commons.R.string.protection_setup_successfully
                     }
                     ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
-                } else {
-                    toast(R.string.encrypted_lock_disabled)
                 }
             }
         }

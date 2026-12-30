@@ -307,6 +307,9 @@
     <string name="encrypted_refresh">Refresh</string>
     <string name="encrypted_lock_settings">Gate lock settings</string>
     <string name="encrypted_lock_disabled">Independent lock disabled</string>
+    <string name="encrypted_setup_lock_title">Set up independent lock</string>
+    <string name="encrypted_setup_lock_msg">To protect encrypted files, please set up an independent lock (Pattern, PIN, or Fingerprint) before entering.</string>
+    <string name="encrypted_setup_lock_now">Set up now</string>
     <string name="encrypted_all_files_title">All files access required</string>
     <string name="encrypted_all_files_banner">Grant All Files Access so encrypted files can be scanned and written reliably.</string>
     <string name="encrypted_all_files_dialog_msg">Android 11+ requires All Files Access to read/write .sa / .ssa files across storage folders. Open settings to enable it now?</string>
