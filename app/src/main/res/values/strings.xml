@@ -311,6 +311,8 @@
     <string name="encrypted_refresh">Refresh</string>
     <string name="encrypted_lock_settings">Gate lock settings</string>
     <string name="encrypted_lock_disabled">Independent lock disabled</string>
+    <string name="lock_action_change">Change lock method</string>
+    <string name="lock_action_disable">Disable lock</string>
     <string name="encrypted_setup_lock_title">Set up independent lock</string>
     <string name="encrypted_setup_lock_msg">To protect the file archive, please set up an independent lock (Pattern, PIN, or Fingerprint) before entering.</string>
     <string name="encrypted_setup_lock_now">Set up now</string>

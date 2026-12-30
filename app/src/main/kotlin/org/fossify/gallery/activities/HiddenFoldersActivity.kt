@@ -10,6 +10,7 @@ import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
+import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.PROTECTION_FINGERPRINT
@@ -44,11 +45,13 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
         )
         setupMaterialScrollListener(binding.manageFoldersList, binding.manageFoldersAppbar)
 
-        binding.manageFoldersHolder.beGone()
         if (config.isHiddenPasswordProtectionOn) {
+            binding.manageFoldersHolder.beGone()
             promptGateUnlock()
         } else {
-            promptInitialLockSetup()
+            isUnlocked = true
+            binding.manageFoldersHolder.beVisible()
+            updateFolders()
         }
     }
 
@@ -63,31 +66,6 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
             enabledTempShowHiddenHere = false
         }
         super.onDestroy()
-    }
-
-    private fun promptInitialLockSetup() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.private_setup_lock_title)
-            .setMessage(R.string.private_setup_lock_msg)
-            .setCancelable(false)
-            .setPositiveButton(R.string.encrypted_setup_lock_now) { _, _ ->
-                SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
-                    if (success) {
-                        config.isHiddenPasswordProtectionOn = true
-                        config.hiddenPasswordHash = hash
-                        config.hiddenProtectionType = type
-                        isUnlocked = true
-                        binding.manageFoldersHolder.beVisible()
-                        updateFolders()
-                    } else {
-                        finish()
-                    }
-                }
-            }
-            .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ ->
-                finish()
-            }
-            .show()
     }
 
     private fun promptGateUnlock() {
@@ -108,21 +86,12 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
 
     private fun changePrivateLock() {
         if (!config.isHiddenPasswordProtectionOn) {
-            promptInitialLockSetup()
-            return
-        }
-        SecurityDialog(
-            this,
-            config.hiddenPasswordHash,
-            config.hiddenProtectionType,
-        ) { _, _, verified ->
-            if (!verified) return@SecurityDialog
-            SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
-                if (setSuccess) {
+            SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
+                if (success) {
                     config.isHiddenPasswordProtectionOn = true
-                    config.hiddenPasswordHash = newHash
-                    config.hiddenProtectionType = newType
-                    val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
+                    config.hiddenPasswordHash = hash
+                    config.hiddenProtectionType = type
+                    val confirmMsg = if (type == PROTECTION_FINGERPRINT) {
                         org.fossify.commons.R.string.fingerprint_setup_successfully
                     } else {
                         org.fossify.commons.R.string.protection_setup_successfully
@@ -130,6 +99,45 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
                     ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
                 }
             }
+            return
+        }
+
+        SecurityDialog(
+            this,
+            config.hiddenPasswordHash,
+            config.hiddenProtectionType,
+        ) { _, _, verified ->
+            if (!verified) return@SecurityDialog
+            AlertDialog.Builder(this)
+                .setTitle(R.string.encrypted_lock_settings)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.lock_action_change),
+                        getString(R.string.lock_action_disable),
+                    )
+                ) { _, which ->
+                    if (which == 0) {
+                        SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
+                            if (setSuccess) {
+                                config.isHiddenPasswordProtectionOn = true
+                                config.hiddenPasswordHash = newHash
+                                config.hiddenProtectionType = newType
+                                val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
+                                    org.fossify.commons.R.string.fingerprint_setup_successfully
+                                } else {
+                                    org.fossify.commons.R.string.protection_setup_successfully
+                                }
+                                ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
+                            }
+                        }
+                    } else {
+                        config.isHiddenPasswordProtectionOn = false
+                        config.hiddenPasswordHash = ""
+                        toast(R.string.encrypted_lock_disabled)
+                    }
+                }
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .show()
         }
     }
 

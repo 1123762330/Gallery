@@ -86,11 +86,13 @@ class EncryptedFilesActivity : SimpleActivity() {
         setupToolbarMenu()
         setupControls()
 
-        binding.encryptedContentHolder.beGone()
         if (config.isEncryptedFilesPasswordProtectionOn) {
+            binding.encryptedContentHolder.beGone()
             promptGateUnlock()
         } else {
-            promptInitialLockSetup()
+            isUnlocked = true
+            binding.encryptedContentHolder.beVisible()
+            refreshAllData()
         }
     }
 
@@ -114,31 +116,6 @@ class EncryptedFilesActivity : SimpleActivity() {
             return true
         }
         return false
-    }
-
-    private fun promptInitialLockSetup() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.encrypted_setup_lock_title)
-            .setMessage(R.string.encrypted_setup_lock_msg)
-            .setCancelable(false)
-            .setPositiveButton(R.string.encrypted_setup_lock_now) { _, _ ->
-                SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
-                    if (success) {
-                        config.isEncryptedFilesPasswordProtectionOn = true
-                        config.encryptedFilesPasswordHash = hash
-                        config.encryptedFilesProtectionType = type
-                        isUnlocked = true
-                        binding.encryptedContentHolder.beVisible()
-                        refreshAllData()
-                    } else {
-                        finish()
-                    }
-                }
-            }
-            .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ ->
-                finish()
-            }
-            .show()
     }
 
     private fun promptGateUnlock() {
@@ -165,7 +142,7 @@ class EncryptedFilesActivity : SimpleActivity() {
                     true
                 }
                 R.id.menu_encrypted_lock_settings -> {
-                    changeIndependentGateLock()
+                    manageIndependentGateLock()
                     true
                 }
                 else -> false
@@ -173,23 +150,14 @@ class EncryptedFilesActivity : SimpleActivity() {
         }
     }
 
-    private fun changeIndependentGateLock() {
+    private fun manageIndependentGateLock() {
         if (!config.isEncryptedFilesPasswordProtectionOn) {
-            promptInitialLockSetup()
-            return
-        }
-        SecurityDialog(
-            this,
-            config.encryptedFilesPasswordHash,
-            config.encryptedFilesProtectionType,
-        ) { _, _, verified ->
-            if (!verified) return@SecurityDialog
-            SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
-                if (setSuccess) {
+            SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
+                if (success) {
                     config.isEncryptedFilesPasswordProtectionOn = true
-                    config.encryptedFilesPasswordHash = newHash
-                    config.encryptedFilesProtectionType = newType
-                    val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
+                    config.encryptedFilesPasswordHash = hash
+                    config.encryptedFilesProtectionType = type
+                    val confirmMsg = if (type == PROTECTION_FINGERPRINT) {
                         org.fossify.commons.R.string.fingerprint_setup_successfully
                     } else {
                         org.fossify.commons.R.string.protection_setup_successfully
@@ -197,6 +165,45 @@ class EncryptedFilesActivity : SimpleActivity() {
                     ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
                 }
             }
+            return
+        }
+
+        SecurityDialog(
+            this,
+            config.encryptedFilesPasswordHash,
+            config.encryptedFilesProtectionType,
+        ) { _, _, verified ->
+            if (!verified) return@SecurityDialog
+            AlertDialog.Builder(this)
+                .setTitle(R.string.encrypted_lock_settings)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.lock_action_change),
+                        getString(R.string.lock_action_disable),
+                    )
+                ) { _, which ->
+                    if (which == 0) {
+                        SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
+                            if (setSuccess) {
+                                config.isEncryptedFilesPasswordProtectionOn = true
+                                config.encryptedFilesPasswordHash = newHash
+                                config.encryptedFilesProtectionType = newType
+                                val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
+                                    org.fossify.commons.R.string.fingerprint_setup_successfully
+                                } else {
+                                    org.fossify.commons.R.string.protection_setup_successfully
+                                }
+                                ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
+                            }
+                        }
+                    } else {
+                        config.isEncryptedFilesPasswordProtectionOn = false
+                        config.encryptedFilesPasswordHash = ""
+                        toast(R.string.encrypted_lock_disabled)
+                    }
+                }
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .show()
         }
     }
 

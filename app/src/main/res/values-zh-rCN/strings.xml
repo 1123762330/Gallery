@@ -279,6 +279,8 @@
     <string name="encrypted_refresh">刷新</string>
     <string name="encrypted_lock_settings">独立门锁设置</string>
     <string name="encrypted_lock_disabled">已关闭独立门锁</string>
+    <string name="lock_action_change">更换验证方式</string>
+    <string name="lock_action_disable">关闭验证锁</string>
     <string name="encrypted_setup_lock_title">请先设置独立验证锁</string>
     <string name="encrypted_setup_lock_msg">为保护文件归档入口，首次进入需设置独立验证方式（支持手势图案、PIN 密码或指纹）。</string>
     <string name="encrypted_setup_lock_now">立即设置</string>
