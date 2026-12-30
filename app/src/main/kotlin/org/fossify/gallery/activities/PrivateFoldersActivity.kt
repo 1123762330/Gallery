@@ -35,6 +35,7 @@ import org.fossify.gallery.extensions.addNoMedia
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.removeNoMedia
 import org.fossify.gallery.helpers.DIRECTORY
+import org.fossify.gallery.helpers.PrivateFoldersStore
 
 class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
 
@@ -154,25 +155,30 @@ class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
 
     private fun updateFolders() {
         if (!isUnlocked) return
-        val folders = ArrayList(config.privateFolders.sorted())
-        binding.manageFoldersPlaceholder.apply {
-            text = getString(R.string.private_folders_placeholder)
-            beVisibleIf(folders.isEmpty())
-            setTextColor(getProperTextColor())
-        }
+        ensureBackgroundThread {
+            val recovered = PrivateFoldersStore.syncAndRecover(this, deepScanIfEmpty = true)
+            val folders = ArrayList(recovered.sorted())
+            runOnUiThread {
+                binding.manageFoldersPlaceholder.apply {
+                    text = getString(R.string.private_folders_placeholder)
+                    beVisibleIf(folders.isEmpty())
+                    setTextColor(getProperTextColor())
+                }
 
-        val adapter = PrivateFoldersAdapter(this, folders, this, binding.manageFoldersList) { clicked ->
-            val folderPath = clicked as? String ?: return@PrivateFoldersAdapter
-            if (!config.temporarilyShowHidden) {
-                config.temporarilyShowHidden = true
-                enabledTempShowHiddenHere = true
-            }
-            Intent(this, MediaActivity::class.java).apply {
-                putExtra(DIRECTORY, folderPath)
-                startActivity(this)
+                val adapter = PrivateFoldersAdapter(this, folders, this, binding.manageFoldersList) { clicked ->
+                    val folderPath = clicked as? String ?: return@PrivateFoldersAdapter
+                    if (!config.temporarilyShowHidden) {
+                        config.temporarilyShowHidden = true
+                        enabledTempShowHiddenHere = true
+                    }
+                    Intent(this, MediaActivity::class.java).apply {
+                        putExtra(DIRECTORY, folderPath)
+                        startActivity(this)
+                    }
+                }
+                binding.manageFoldersList.adapter = adapter
             }
         }
-        binding.manageFoldersList.adapter = adapter
     }
 
     private fun setupOptionsMenu() {
@@ -194,8 +200,8 @@ class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
         if (!isUnlocked) return
         FilePickerDialog(this, config.lastFilepickerPath, false, config.shouldShowHidden, false, true) { path ->
             config.lastFilepickerPath = path
-            config.addPrivateFolder(path)
             ensureBackgroundThread {
+                PrivateFoldersStore.markPrivate(this, path)
                 addNoMedia(path) {
                     runOnUiThread {
                         updateFolders()
@@ -292,7 +298,7 @@ class PrivateFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
             val selectedFolders = folders.filter { selectedKeys.contains(it.hashCode()) }
             val positions = getSelectedItemPositions()
             selectedFolders.forEach { folder ->
-                activity.config.removePrivateFolder(folder)
+                PrivateFoldersStore.unmarkPrivate(activity, folder)
                 activity.removeNoMedia(folder)
             }
             folders.removeAll(selectedFolders.toSet())

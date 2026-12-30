@@ -132,6 +132,7 @@ import org.fossify.gallery.helpers.MAX_COLUMN_COUNT
 import org.fossify.gallery.helpers.MONTH_MILLISECONDS
 import org.fossify.gallery.helpers.MediaFetcher
 import org.fossify.gallery.helpers.PICKED_PATHS
+import org.fossify.gallery.helpers.PrivateFoldersStore
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
 import org.fossify.gallery.helpers.SHOW_ALL
@@ -216,6 +217,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             removeTempFolder()
             checkRecycleBinItems()
             startNewPhotoFetcher()
+            ensureBackgroundThread {
+                PrivateFoldersStore.syncAndRecover(applicationContext)
+            }
         }
 
         mIsPickImageIntent = isPickImageIntent(intent)
