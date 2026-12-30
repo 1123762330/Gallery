@@ -22,6 +22,7 @@ import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.deleteFiles
+import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getProperBackgroundColor
 import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
@@ -96,10 +97,19 @@ class SimilarPhotosActivity : SimpleActivity() {
 
     private fun setupControls() {
         val textColor = getProperTextColor()
+        val primaryColor = getProperPrimaryColor()
+        val primaryContrast = primaryColor.getContrastColor()
         binding.similarEmptyHint.setTextColor(textColor)
         binding.similarProgressText.setTextColor(textColor)
         binding.similarSummaryText.setTextColor(textColor)
         binding.similarSelectedInfo.setTextColor(textColor)
+        binding.similarScanBtn.setBackgroundColor(primaryColor)
+        binding.similarScanBtn.setTextColor(primaryContrast)
+        binding.similarSelectExtrasBtn.setBackgroundColor(primaryColor)
+        binding.similarSelectExtrasBtn.setTextColor(primaryContrast)
+        binding.similarClearSelectionBtn.setTextColor(textColor)
+        binding.similarDeleteSelectedBtn.setBackgroundColor(primaryColor)
+        binding.similarDeleteSelectedBtn.setTextColor(primaryContrast)
 
         binding.similarPresetStrict.setOnClickListener { switchPreset(SimilarityPreset.STRICT) }
         binding.similarPresetStandard.setOnClickListener { switchPreset(SimilarityPreset.STANDARD) }
@@ -270,8 +280,7 @@ class SimilarPhotosActivity : SimpleActivity() {
             getString(R.string.similar_start_scan)
         }
         val hasGroups = currentGroups.isNotEmpty()
-        binding.similarSelectExtrasBtn.beVisibleIf(hasGroups)
-        binding.similarClearSelectionBtn.beVisibleIf(hasGroups)
+        binding.similarQuickSelectBar.beVisibleIf(hasGroups)
         binding.similarSummaryText.beVisibleIf(hasScannedOnce)
         if (hasScannedOnce) {
             val totalInGroups = currentGroups.sumOf { it.memberIds.size }

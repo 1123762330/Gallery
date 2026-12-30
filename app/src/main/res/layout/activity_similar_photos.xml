@@ -77,37 +77,45 @@
             android:gravity="center"
             android:orientation="horizontal"
             android:paddingHorizontal="12dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="4dp">
 
             <Button
                 android:id="@+id/similar_scan_btn"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
+                android:minWidth="136dp"
                 android:text="@string/similar_start_scan"
                 android:textSize="13sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/similar_quick_select_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone">
 
             <Button
                 android:id="@+id/similar_select_extras_btn"
-                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
-                android:layout_marginStart="6dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="14dp"
                 android:text="@string/similar_select_extras"
-                android:textSize="12sp"
-                android:visibility="gone" />
+                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/similar_clear_selection_btn"
                 style="?android:attr/borderlessButtonStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
+                android:layout_marginStart="8dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="8dp"
+                android:paddingHorizontal="10dp"
                 android:text="@string/similar_clear_selection"
-                android:textSize="12sp"
-                android:visibility="gone" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <LinearLayout
