@@ -22,7 +22,7 @@ data class EncryptOptionsResult(
 object EncryptFileDialogHelper {
 
     fun ensureAllFilesAccessOrPrompt(activity: BaseSimpleActivity): Boolean {
-        if (!isRPlus() || activity.isExternalStorageManager()) {
+        if (!isRPlus() || isExternalStorageManager()) {
             return true
         }
         AlertDialog.Builder(activity)
