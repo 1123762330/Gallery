@@ -301,14 +301,16 @@
     <string name="faq_18_text">Our apps have no ads whatsoever. If you see them during video playback, you must be using some other apps video player. Try finding your default video player in the device settings, then do a \"Clear defaults\" on it. The next time you invoke some video intent you will see an app picker prompt, where you can select what app you want to use.</string>
 
     <!-- Custom: Private Folders, myFileEncrypt, Similar Photos -->
+    <string name="custom_parent_groups_title">Custom parent groups</string>
+    <string name="custom_parent_groups_placeholder">Tap + to pick any parent folder. All sub-albums under it will be grouped into one card named after that folder and shown flat when opened.</string>
     <string name="private_folders_title">Private folders</string>
-    <string name="encrypted_files_title">Encrypted files (.sa / .ssa)</string>
-    <string name="encrypt_file_action">Encrypt file (.sa / .ssa)</string>
+    <string name="encrypted_files_title">File archive</string>
+    <string name="encrypt_file_action">Add to file archive</string>
     <string name="encrypted_refresh">Refresh</string>
     <string name="encrypted_lock_settings">Gate lock settings</string>
     <string name="encrypted_lock_disabled">Independent lock disabled</string>
     <string name="encrypted_setup_lock_title">Set up independent lock</string>
-    <string name="encrypted_setup_lock_msg">To protect encrypted files, please set up an independent lock (Pattern, PIN, or Fingerprint) before entering.</string>
+    <string name="encrypted_setup_lock_msg">To protect the file archive, please set up an independent lock (Pattern, PIN, or Fingerprint) before entering.</string>
     <string name="encrypted_setup_lock_now">Set up now</string>
     <string name="encrypted_all_files_title">All files access required</string>
     <string name="encrypted_all_files_banner">Grant All Files Access so encrypted files can be scanned and written reliably.</string>

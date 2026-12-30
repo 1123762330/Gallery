@@ -339,6 +339,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.directoriesSwitchSearching.underlineText()
         binding.directoriesEmptyPlaceholder2.bringToFront()
 
+        if (mCurrentPathPrefix.isNotEmpty() && !config.groupDirectSubfolders && !config.isCustomParentGroupFolder(mCurrentPathPrefix)) {
+            mCurrentPathPrefix = ""
+            mOpenedSubfolders.clear()
+            mOpenedSubfolders.add("")
+        }
+
         if (!binding.mainMenu.isSearchOpen) {
             refreshMenuItems()
             tryLoadGallery()
@@ -396,16 +402,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         return if (binding.mainMenu.isSearchOpen) {
             binding.mainMenu.closeSearch()
             true
-        } else if (config.groupDirectSubfolders) {
-            if (mCurrentPathPrefix.isEmpty()) {
-                appLockManager.lock()
-                false
-            } else {
+        } else if (mCurrentPathPrefix.isNotEmpty()) {
+            if (mOpenedSubfolders.size > 1) {
                 mOpenedSubfolders.removeAt(mOpenedSubfolders.lastIndex)
                 mCurrentPathPrefix = mOpenedSubfolders.last()
-                setupAdapter(mDirs)
-                true
+            } else {
+                mCurrentPathPrefix = ""
             }
+            setupAdapter(mDirs)
+            true
         } else {
             appLockManager.lock()
             false
@@ -502,6 +507,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.show_all -> showAllMedia()
                 R.id.change_view_type -> changeViewType()
                 R.id.toggle_group_subfolders -> toggleGroupDirectSubfolders()
+                R.id.open_custom_parent_groups -> startActivity(Intent(this, CustomParentGroupsActivity::class.java))
                 R.id.open_private_folders -> openPrivateFolders()
                 R.id.open_encrypted_files -> startActivity(Intent(this, EncryptedFilesActivity::class.java))
                 R.id.open_similar_photos -> startActivity(Intent(this, SimilarPhotosActivity::class.java))
@@ -1525,7 +1531,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             ) {
                 val clickedDir = it as Directory
                 val path = clickedDir.path
-                if (clickedDir.subfoldersCount == 1 || !config.groupDirectSubfolders) {
+                val isCustomGroupRoot = mCurrentPathPrefix.isEmpty() && config.isCustomParentGroupFolder(path)
+                if (!isCustomGroupRoot && (clickedDir.subfoldersCount == 1 || !config.groupDirectSubfolders)) {
                     if (path != config.tempFolderPath) {
                         itemClicked(path)
                     }

@@ -262,6 +262,88 @@ fun Context.getDirsToShow(
     allDirs: ArrayList<Directory>,
     currentPathPrefix: String
 ): ArrayList<Directory> {
+    if (currentPathPrefix.isNotEmpty() && config.isCustomParentGroupFolder(currentPathPrefix)) {
+        val matched = allDirs
+            .filter { dir ->
+                !dir.areFavorites() && !dir.isRecycleBin() &&
+                    config.findCustomParentGroupMatch(dir.path)?.equals(currentPathPrefix.trimEnd('/'), ignoreCase = true) == true
+            }
+            .map { it.copy() }
+            .toMutableList() as ArrayList<Directory>
+        matched.forEach {
+            it.subfoldersCount = 1
+            it.subfoldersMediaCount = it.mediaCnt
+        }
+        return getSortedDirectories(matched)
+    }
+
+    val customParents = config.customParentGroupFolders
+    if (currentPathPrefix.isEmpty() && customParents.isNotEmpty()) {
+        val groupedByCustomParent = LinkedHashMap<String, ArrayList<Directory>>()
+        val remaining = ArrayList<Directory>()
+        for (dir in dirs) {
+            val matchedParent = if (dir.areFavorites() || dir.isRecycleBin()) {
+                null
+            } else {
+                config.findCustomParentGroupMatch(dir.path)
+            }
+            if (matchedParent != null) {
+                groupedByCustomParent.getOrPut(matchedParent) { ArrayList() }.add(dir)
+            } else {
+                remaining.add(dir)
+            }
+        }
+
+        val baseDirs = buildDefaultDirsToShow(remaining, allDirs, currentPathPrefix)
+        var nextId = max(10000L, (dirs.maxOfOrNull { it.id ?: 0L } ?: 0L) + 100L)
+        val isSortingAscending = config.directorySorting.isSortingAscending()
+
+        groupedByCustomParent.forEach { (parentPath, children) ->
+            if (children.isEmpty()) return@forEach
+            val modified = if (isSortingAscending) {
+                children.minOf { it.modified }
+            } else {
+                children.maxOf { it.modified }
+            }
+            val taken = if (isSortingAscending) {
+                children.minOf { it.taken }
+            } else {
+                children.maxOf { it.taken }
+            }
+            var mediaTypes = 0
+            children.forEach { mediaTypes = mediaTypes or it.types }
+            val totalMedia = children.sumOf { it.mediaCnt }
+            val customCard = Directory(
+                id = nextId++,
+                path = parentPath,
+                tmb = children.first().tmb,
+                name = getFolderNameFromPath(parentPath),
+                mediaCnt = totalMedia,
+                modified = modified,
+                taken = taken,
+                size = children.sumByLong { it.size },
+                location = getPathLocation(parentPath),
+                types = mediaTypes,
+                sortValue = ""
+            ).apply {
+                containsMediaFilesDirectly = false
+                subfoldersCount = max(2, children.size)
+                subfoldersMediaCount = totalMedia
+            }
+            baseDirs.removeAll { it.path.trimEnd('/').equals(parentPath, ignoreCase = true) }
+            baseDirs.add(customCard)
+        }
+        return getSortedDirectories(baseDirs)
+    }
+
+    return buildDefaultDirsToShow(dirs, allDirs, currentPathPrefix)
+}
+
+private fun Context.buildDefaultDirsToShow(
+    dirs: ArrayList<Directory>,
+    allDirs: ArrayList<Directory>,
+    currentPathPrefix: String
+): ArrayList<Directory> {
     return if (config.groupDirectSubfolders) {
         dirs.forEach {
             it.subfoldersCount = 0

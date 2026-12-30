@@ -614,4 +614,44 @@ class Config(context: Context) : BaseConfig(context) {
     var encryptedFilesProtectionType: Int
         get() = prefs.getInt(ENCRYPTED_FILES_PROTECTION_TYPE, PROTECTION_PATTERN)
         set(type) = prefs.edit().putInt(ENCRYPTED_FILES_PROTECTION_TYPE, type).apply()
+
+    var customParentGroupFolders: MutableSet<String>
+        get() = prefs.getStringSet(CUSTOM_PARENT_GROUP_FOLDERS, HashSet())?.toMutableSet() ?: HashSet()
+        set(folders) = prefs.edit().remove(CUSTOM_PARENT_GROUP_FOLDERS)
+            .putStringSet(CUSTOM_PARENT_GROUP_FOLDERS, folders.map { it.trimEnd('/') }.filter { it.isNotEmpty() }.toHashSet())
+            .apply()
+
+    fun addCustomParentGroupFolder(path: String) {
+        val normalized = path.trimEnd('/')
+        if (normalized.isEmpty()) return
+        val current = customParentGroupFolders
+        current.add(normalized)
+        customParentGroupFolders = current
+    }
+
+    fun removeCustomParentGroupFolder(path: String) {
+        val normalized = path.trimEnd('/')
+        val current = customParentGroupFolders
+        current.removeAll { it.trimEnd('/').equals(normalized, ignoreCase = true) }
+        customParentGroupFolders = current
+    }
+
+    fun isCustomParentGroupFolder(path: String): Boolean {
+        val normalized = path.trimEnd('/')
+        return customParentGroupFolders.any { it.trimEnd('/').equals(normalized, ignoreCase = true) }
+    }
+
+    fun findCustomParentGroupMatch(dirPath: String): String? {
+        val normalized = dirPath.trimEnd('/')
+        if (normalized.isEmpty()) return null
+        return customParentGroupFolders
+            .map { it.trimEnd('/') }
+            .filter { parent ->
+                parent.isNotEmpty() && (
+                    normalized.equals(parent, ignoreCase = true) ||
+                        normalized.startsWith("$parent/", ignoreCase = true)
+                    )
+            }
+            .maxByOrNull { it.length }
+    }
 }

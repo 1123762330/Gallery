@@ -269,14 +269,16 @@
     <string name="on_video_tap">点按视频时</string>
 
     <!-- 自定义：私密文件夹、myFileEncrypt 加解密、相似照片 -->
+    <string name="custom_parent_groups_title">自定义父级分组</string>
+    <string name="custom_parent_groups_placeholder">点击右上角 + 选择任意父级目录，该目录下的所有子相册将自动汇总为一张卡片（仅显示最后一级目录名），点进去直接平铺展示子相册。</string>
     <string name="private_folders_title">私密文件夹</string>
-    <string name="encrypted_files_title">加密文件（.sa / .ssa）</string>
-    <string name="encrypt_file_action">加密文件（.sa / .ssa）</string>
+    <string name="encrypted_files_title">文件归档</string>
+    <string name="encrypt_file_action">加入文件归档</string>
     <string name="encrypted_refresh">刷新</string>
     <string name="encrypted_lock_settings">独立门锁设置</string>
     <string name="encrypted_lock_disabled">已关闭独立门锁</string>
     <string name="encrypted_setup_lock_title">请先设置独立验证锁</string>
-    <string name="encrypted_setup_lock_msg">为保护加密文件入口，首次进入需设置独立验证方式（支持手势图案、PIN 密码或指纹）。</string>
+    <string name="encrypted_setup_lock_msg">为保护文件归档入口，首次进入需设置独立验证方式（支持手势图案、PIN 密码或指纹）。</string>
     <string name="encrypted_setup_lock_now">立即设置</string>
     <string name="encrypted_all_files_title">需要所有文件访问权限</string>
     <string name="encrypted_all_files_banner">未开启「所有文件访问权限」，可能无法扫描或写入 .sa / .ssa 文件。</string>
