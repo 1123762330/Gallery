@@ -496,6 +496,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.toggle_group_subfolders -> toggleGroupDirectSubfolders()
                 R.id.open_custom_parent_groups -> startActivity(Intent(this, CustomParentGroupsActivity::class.java))
                 R.id.open_private_folders -> openPrivateFolders()
+                R.id.open_vault -> startActivity(Intent(this, VaultActivity::class.java))
                 R.id.open_encrypted_files -> startActivity(Intent(this, EncryptedFilesActivity::class.java))
                 R.id.open_similar_photos -> startActivity(Intent(this, SimilarPhotosActivity::class.java))
                 R.id.temporarily_show_hidden -> tryToggleTemporarilyShowHidden()

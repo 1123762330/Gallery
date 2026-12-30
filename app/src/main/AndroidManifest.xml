@@ -219,6 +219,13 @@
             android:parentActivityName=".activities.MainActivity" />
 
         <activity
+            android:name=".activities.VaultActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:label="@string/vault_title"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <activity
             android:name=".activities.PhotoActivity"
             android:configChanges="orientation|keyboardHidden|screenSize"
             android:exported="true">

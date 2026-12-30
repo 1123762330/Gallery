@@ -95,6 +95,7 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
 import org.fossify.gallery.crypto.EncryptFileDialogHelper
+import org.fossify.gallery.vault.VaultMoveHelper
 import org.fossify.gallery.adapters.MyPagerAdapter
 import org.fossify.gallery.asynctasks.GetMediaAsynctask
 import org.fossify.gallery.databinding.ActivityMediumBinding
@@ -310,6 +311,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 findItem(R.id.menu_unhide).isVisible =
                     (!isRPlus() || isExternalStorageManager()) && currentMedium.isHidden() && visibleBottomActions and BOTTOM_ACTION_TOGGLE_VISIBILITY == 0 && !currentMedium.getIsInRecycleBin()
 
+                findItem(R.id.menu_move_to_vault).isVisible = !currentMedium.getIsInRecycleBin()
                 findItem(R.id.menu_encrypt_file).isVisible = !currentMedium.getIsInRecycleBin()
 
                 findItem(R.id.menu_add_to_favorites).isVisible =
@@ -357,6 +359,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 R.id.menu_open_with -> openPath(getCurrentPath(), true)
                 R.id.menu_hide -> toggleFileVisibility(true)
                 R.id.menu_unhide -> toggleFileVisibility(false)
+                R.id.menu_move_to_vault -> moveCurrentMediumToVault()
                 R.id.menu_encrypt_file -> encryptCurrentMedium()
                 R.id.menu_share -> shareMediumPath(getCurrentPath())
                 R.id.menu_delete -> checkDeleteConfirmation()
@@ -1523,6 +1526,16 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private fun getCurrentMedia() = if (mAreSlideShowMediaVisible || mRandomSlideshowStopped) mSlideshowMedia else mMediaFiles
 
     private fun getCurrentPath() = getCurrentMedium()?.path ?: ""
+
+    private fun moveCurrentMediumToVault() {
+        val currentPath = getCurrentPath()
+        if (currentPath.isEmpty()) return
+        VaultMoveHelper.movePathsToVault(this, listOf(currentPath)) { moved ->
+            if (moved > 0) {
+                finish()
+            }
+        }
+    }
 
     private fun encryptCurrentMedium() {
         val currentPath = getCurrentPath()

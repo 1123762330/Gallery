@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="124dp"
+    android:layout_margin="1.5dp"
+    android:background="#26000000">
+
+    <ImageView
+        android:id="@+id/vault_item_thumb"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:id="@+id/vault_item_selected_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#551E88E5"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/vault_item_video_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="4dp"
+        android:background="#B3000000"
+        android:paddingHorizontal="5dp"
+        android:paddingVertical="2dp"
+        android:text="@string/vault_video_badge"
+        android:textColor="#FFFFFFFF"
+        android:textSize="10sp"
+        android:visibility="gone" />
+
+    <CheckBox
+        android:id="@+id/vault_item_checkbox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:buttonTint="#FFFFFFFF"
+        android:visibility="gone" />
+</FrameLayout>

@@ -396,6 +396,59 @@
     <string name="similar_confirm_trash_msg">Move %d selected photos to the Recycle Bin?</string>
     <string name="similar_confirm_delete_msg">Permanently delete %d selected photos?</string>
     <string name="similar_deleted_done">Removed %d photos</string>
+
+    <!-- Vault (ReFra-style multi-vault with external hidden AES-256-GCM storage) -->
+    <string name="vault_title">Vault</string>
+    <string name="vault_move_to_action">Move to vault</string>
+    <string name="vault_create_title">Create vault</string>
+    <string name="vault_create_new_option">+ Create new vault</string>
+    <string name="vault_choose_target_title">Choose vault</string>
+    <string name="vault_lock_now">Lock now</string>
+    <string name="vault_locked_toast">Vault locked</string>
+    <string name="vault_switch">Switch vault</string>
+    <string name="vault_rename">Rename vault</string>
+    <string name="vault_restore_all">Restore all to gallery</string>
+    <string name="vault_delete_vault">Delete vault</string>
+    <string name="vault_all_files_banner">Grant All Files Access so encrypted vaults can be stored and recovered across reinstalls.</string>
+    <string name="vault_name_hint">Vault name (e.g. Personal, IDs)</string>
+    <string name="vault_password_hint">Vault password (supports Chinese/letters/digits)</string>
+    <string name="vault_name_empty">Please enter a vault name</string>
+    <string name="vault_creating">Creating vault…</string>
+    <string name="vault_created_toast">Created vault: %s</string>
+    <string name="vault_external_storage_note">Encrypted with AES-256-GCM in hidden storage (.gallery_vaults). Survives app uninstall—just enter the same password after reinstalling to recover.</string>
+    <string name="vault_unlock_title">Unlock vault</string>
+    <string name="vault_unlock_hint">Enter password for vault \"%s\"</string>
+    <string name="vault_unlock_action">Unlock</string>
+    <string name="vault_wrong_password">Incorrect password</string>
+    <string name="vault_unlock_first">Please unlock this vault first</string>
+    <string name="vault_loading_items">Decrypting vault items…</string>
+    <string name="vault_empty_no_vaults">No vaults yet.\nCreate one to store photos &amp; videos encrypted with AES-256-GCM.</string>
+    <string name="vault_locked_hint">Vault \"%s\" is locked.\nUnlock to browse encrypted photos &amp; videos.</string>
+    <string name="vault_empty_items_hint">This vault is empty.\nSelect photos in any album or viewer and choose \"Move to vault\".</string>
+    <string name="vault_header_locked">%1$s (%2$d items · Locked)</string>
+    <string name="vault_header_unlocked">%1$s (%2$d items)</string>
+    <string name="vault_state_unlocked">Unlocked</string>
+    <string name="vault_state_locked">Locked</string>
+    <string name="vault_video_badge">VIDEO</string>
+    <string name="vault_restore_action">Restore</string>
+    <string name="vault_selected_count">%d selected</string>
+    <string name="vault_importing_progress">Encrypting %d items into vault…</string>
+    <string name="vault_import_done">Moved %1$d items to \"%2$s\"</string>
+    <string name="vault_import_partial">Moved %1$d, failed %2$d (%3$s)</string>
+    <string name="vault_restore_all_confirm">Restore all %d encrypted items back to their original folders?</string>
+    <string name="vault_restore_single_done">Restored: %s</string>
+    <string name="vault_restore_batch_done">Restored %d items to original folders</string>
+    <string name="vault_restore_batch_partial">Restored %1$d, failed %2$d (%3$s)</string>
+    <string name="vault_delete_confirm_title">Delete vault \"%s\"</string>
+    <string name="vault_delete_restore_first">Restore all files to gallery first, then delete vault</string>
+    <string name="vault_delete_destroy_all">Permanently destroy vault and all encrypted files</string>
+    <string name="vault_delete_destroy_warning">Permanently shred vault \"%s\" and all files inside? This cannot be undone.</string>
+    <string name="vault_deleted_toast">Vault deleted</string>
+    <string name="vault_delete_item_confirm">Permanently delete %s from vault?</string>
+    <string name="vault_delete_selected_confirm">Permanently delete %d selected items from vault?</string>
+    <string name="vault_processing">Processing…</string>
+    <string name="vault_viewer_prev">Prev</string>
+    <string name="vault_viewer_next">Next</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
