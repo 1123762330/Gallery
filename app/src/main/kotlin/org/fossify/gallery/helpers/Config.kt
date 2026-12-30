@@ -660,6 +660,10 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getInt(PRIVATE_FOLDERS_PROTECTION_TYPE, PROTECTION_PATTERN)
         set(type) = prefs.edit().putInt(PRIVATE_FOLDERS_PROTECTION_TYPE, type).apply()
 
+    var vaultStorageDir: String
+        get() = prefs.getString(VAULT_STORAGE_DIR, "")!!
+        set(dir) = prefs.edit().putString(VAULT_STORAGE_DIR, dir.trimEnd('/')).apply()
+
     var customParentGroupFolders: MutableSet<String>
         get() = prefs.getStringSet(CUSTOM_PARENT_GROUP_FOLDERS, HashSet())?.toMutableSet() ?: HashSet()
         set(folders) = prefs.edit().remove(CUSTOM_PARENT_GROUP_FOLDERS)

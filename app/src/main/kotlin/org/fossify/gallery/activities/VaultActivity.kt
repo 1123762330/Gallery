@@ -16,6 +16,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
@@ -34,6 +35,7 @@ import org.fossify.gallery.crypto.EncryptFileDialogHelper
 import org.fossify.gallery.databinding.ActivityVaultBinding
 import org.fossify.gallery.databinding.DialogVaultViewerBinding
 import org.fossify.gallery.databinding.ItemVaultMediaBinding
+import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.launchGrantAllFilesIntent
 import org.fossify.gallery.vault.UnlockedVaultKey
 import org.fossify.gallery.vault.VaultEngine
@@ -166,6 +168,10 @@ class VaultActivity : SimpleActivity() {
                 }
                 R.id.menu_vault_restore_all -> {
                     restoreAllInActiveVault()
+                    true
+                }
+                R.id.menu_vault_storage_dir -> {
+                    showStorageDirDialog()
                     true
                 }
                 R.id.menu_vault_delete -> {
@@ -375,6 +381,59 @@ class VaultActivity : SimpleActivity() {
             }
             .setNegativeButton(org.fossify.commons.R.string.no, null)
             .show()
+    }
+
+    private fun showStorageDirDialog() {
+        val currentDir = VaultEngine.vaultsRootDir(this).absolutePath
+        val defaultDir = VaultEngine.defaultVaultsRootDir(this).absolutePath
+        AlertDialog.Builder(this)
+            .setTitle(R.string.vault_storage_dir_title)
+            .setMessage(getString(R.string.vault_storage_dir_msg, currentDir))
+            .setPositiveButton(R.string.vault_storage_dir_change) { _, _ ->
+                if (!EncryptFileDialogHelper.ensureAllFilesAccessOrPrompt(this)) return@setPositiveButton
+                val startPath = config.vaultStorageDir.ifEmpty { config.lastFilepickerPath }
+                FilePickerDialog(this, startPath, false, true, false, true) { pickedPath ->
+                    config.lastFilepickerPath = pickedPath
+                    applyStorageDirChange(pickedPath)
+                }
+            }
+            .setNeutralButton(R.string.vault_storage_dir_reset) { _, _ ->
+                if (currentDir.equals(defaultDir, ignoreCase = true)) {
+                    toast(R.string.vault_storage_dir_already_default)
+                } else {
+                    applyStorageDirChange("")
+                }
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+            .show()
+    }
+
+    private fun applyStorageDirChange(newPath: String) {
+        if (isBusy.get()) return
+        setBusy(true, getString(R.string.vault_storage_dir_migrating), 0, 0)
+        ensureBackgroundThread {
+            try {
+                val moved = VaultEngine.changeStorageDirAndMigrate(this, newPath)
+                runOnUiThread {
+                    setBusy(false, "", 0, 0)
+                    thumbCache.evictAll()
+                    items.clear()
+                    exitSelectionMode()
+                    mediaAdapter.notifyDataSetChanged()
+                    val finalPath = VaultEngine.vaultsRootDir(this).absolutePath
+                    toast(getString(R.string.vault_storage_dir_done, moved, finalPath), Toast.LENGTH_LONG)
+                    reloadVaultList(autoPromptUnlock = false)
+                }
+            } catch (t: Throwable) {
+                runOnUiThread {
+                    setBusy(false, "", 0, 0)
+                    toast(
+                        getString(R.string.encrypted_operation_failed, t.message ?: t.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    )
+                }
+            }
+        }
     }
 
     private fun confirmDeleteActiveVault() {

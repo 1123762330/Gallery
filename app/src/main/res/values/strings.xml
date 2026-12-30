@@ -415,7 +415,7 @@
     <string name="vault_name_empty">Please enter a vault name</string>
     <string name="vault_creating">Creating vault…</string>
     <string name="vault_created_toast">Created vault: %s</string>
-    <string name="vault_external_storage_note">Encrypted with AES-256-GCM in hidden storage (.gallery_vaults). Survives app uninstall—just enter the same password after reinstalling to recover.</string>
+    <string name="vault_external_storage_note">Encrypted with AES-256-GCM in Documents/.arch_store (customizable in Vault menu). Survives app uninstall—enter the same password after reinstalling to recover.</string>
     <string name="vault_unlock_title">Unlock vault</string>
     <string name="vault_unlock_hint">Enter password for vault \"%s\"</string>
     <string name="vault_unlock_action">Unlock</string>
@@ -450,6 +450,14 @@
     <string name="vault_viewer_prev">Prev</string>
     <string name="vault_viewer_next">Next</string>
     <string name="vault_folder_empty_media">No media files found in this album</string>
+    <string name="vault_storage_dir_menu">Storage location</string>
+    <string name="vault_storage_dir_title">Vault storage location</string>
+    <string name="vault_storage_dir_msg">Current folder:\n%s\n\nExisting vaults will be migrated automatically when you switch folders. You can also point to a previously backed-up folder to recover vaults.</string>
+    <string name="vault_storage_dir_change">Choose folder</string>
+    <string name="vault_storage_dir_reset">Use default</string>
+    <string name="vault_storage_dir_already_default">Already using the default folder</string>
+    <string name="vault_storage_dir_migrating">Migrating vaults…</string>
+    <string name="vault_storage_dir_done">Updated storage (migrated %1$d vaults): %2$s</string>
     <!--
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res

@@ -24,6 +24,10 @@
         android:title="@string/vault_restore_all"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_vault_storage_dir"
+        android:title="@string/vault_storage_dir_menu"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_vault_delete"
         android:title="@string/vault_delete_vault"
         app:showAsAction="never" />

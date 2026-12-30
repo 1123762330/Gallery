@@ -383,7 +383,7 @@
     <string name="vault_name_empty">请输入保险箱名称</string>
     <string name="vault_creating">正在创建保险箱…</string>
     <string name="vault_created_toast">已创建保险箱：%s</string>
-    <string name="vault_external_storage_note">采用 AES-256-GCM 加密保存于隐藏目录（.gallery_vaults），卸载或重装软件密文不丢失，输入原口令即可找回。</string>
+    <string name="vault_external_storage_note">采用 AES-256-GCM 加密保存在 Documents/.arch_store（可在保险箱菜单自定义目录），卸载或重装软件密文不丢失，输入原口令即可找回。</string>
     <string name="vault_unlock_title">解锁保险箱</string>
     <string name="vault_unlock_hint">请输入保险箱「%s」的口令</string>
     <string name="vault_unlock_action">解锁</string>
@@ -418,4 +418,12 @@
     <string name="vault_viewer_prev">上一张</string>
     <string name="vault_viewer_next">下一张</string>
     <string name="vault_folder_empty_media">该相册中没有可移入的媒体文件</string>
+    <string name="vault_storage_dir_menu">存储位置</string>
+    <string name="vault_storage_dir_title">保险箱存储位置</string>
+    <string name="vault_storage_dir_msg">当前目录：\n%s\n\n更换目录时会自动把现有保险箱迁移过去；如果卸载重装后把路径指回旧备份目录，输入原口令即可直接找回所有保险箱。</string>
+    <string name="vault_storage_dir_change">更改目录</string>
+    <string name="vault_storage_dir_reset">恢复默认</string>
+    <string name="vault_storage_dir_already_default">当前已是默认目录</string>
+    <string name="vault_storage_dir_migrating">正在迁移保险箱目录…</string>
+    <string name="vault_storage_dir_done">存储位置已更新（迁移 %1$d 个保险箱）：%2$s</string>
 </resources>

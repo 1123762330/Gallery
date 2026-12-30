@@ -9,6 +9,7 @@ import android.webkit.MimeTypeMap
 import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.gallery.crypto.FastFileShredder
 import org.fossify.gallery.crypto.MyFileEncryptCodec
+import org.fossify.gallery.extensions.config
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -62,7 +63,8 @@ data class UnlockedVaultKey(
  */
 object VaultEngine {
 
-    private const val VAULTS_ROOT_DIR = ".gallery_vaults"
+    private const val LEGACY_VAULTS_ROOT_DIR = ".gallery_vaults"
+    private const val DEFAULT_VAULTS_REL_DIR = "Documents/.arch_store"
     private const val VERIFY_FILE = "verify.vk"
     private const val VAULT_JSON_FILE = "vault.json"
     private const val ITEMS_DIR = "items"
@@ -74,8 +76,16 @@ object VaultEngine {
     private const val SALT_SIZE = 16
     private const val THUMB_MAX_SIDE = 360
 
+    fun defaultVaultsRootDir(context: Context): File =
+        File(context.internalStoragePath, DEFAULT_VAULTS_REL_DIR)
+
     fun vaultsRootDir(context: Context): File {
-        val root = File(context.internalStoragePath, VAULTS_ROOT_DIR)
+        val customPath = context.config.vaultStorageDir.trim()
+        val root = if (customPath.isNotEmpty()) {
+            File(customPath)
+        } else {
+            defaultVaultsRootDir(context)
+        }
         if (!root.exists()) {
             root.mkdirs()
         }
@@ -86,12 +96,81 @@ object VaultEngine {
         return root
     }
 
+    private fun migrateLegacyVaultsIfNeeded(context: Context) {
+        if (context.config.vaultStorageDir.isNotBlank()) return
+        val legacyRoot = File(context.internalStoragePath, LEGACY_VAULTS_ROOT_DIR)
+        if (!legacyRoot.exists() || !legacyRoot.isDirectory) return
+        val legacyVaults = legacyRoot.listFiles()?.filter { it.isDirectory && File(it, VERIFY_FILE).isFile }.orEmpty()
+        if (legacyVaults.isEmpty()) return
+
+        val targetRoot = defaultVaultsRootDir(context)
+        if (!targetRoot.exists() && !targetRoot.mkdirs()) return
+        ensureNoMedia(targetRoot)
+
+        for (src in legacyVaults) {
+            val dest = File(targetRoot, src.name)
+            if (!dest.exists()) {
+                if (!src.renameTo(dest)) {
+                    if (src.copyRecursively(dest, overwrite = false)) {
+                        src.deleteRecursively()
+                    }
+                }
+            }
+        }
+        val leftovers = legacyRoot.listFiles()?.filter { it.name != ".nomedia" }.orEmpty()
+        if (leftovers.isEmpty()) {
+            legacyRoot.deleteRecursively()
+        }
+    }
+
+    fun changeStorageDirAndMigrate(context: Context, newDirPath: String): Int {
+        val cleanNew = newDirPath.trim().trimEnd('/')
+        val oldRoot = vaultsRootDir(context)
+        val newRoot = if (cleanNew.isEmpty()) defaultVaultsRootDir(context) else File(cleanNew)
+
+        val oldCanon = runCatching { oldRoot.canonicalPath }.getOrDefault(oldRoot.absolutePath)
+        val newCanon = runCatching { newRoot.canonicalPath }.getOrDefault(newRoot.absolutePath)
+        if (oldCanon.equals(newCanon, ignoreCase = true)) {
+            return 0
+        }
+        if (newCanon.startsWith("$oldCanon${File.separator}", ignoreCase = true)) {
+            throw IOException("新存储目录不能位于当前保险箱目录内部")
+        }
+        if (!newRoot.exists() && !newRoot.mkdirs()) {
+            throw IOException("无法创建目标目录：${newRoot.absolutePath}（请开启「所有文件访问权限」）")
+        }
+        ensureNoMedia(newRoot)
+
+        val existingVaults = oldRoot.listFiles()?.filter { it.isDirectory && File(it, VERIFY_FILE).isFile }.orEmpty()
+        var movedCount = 0
+        for (src in existingVaults) {
+            val dest = File(newRoot, src.name)
+            if (dest.exists()) continue
+            val moved = src.renameTo(dest) || (src.copyRecursively(dest, overwrite = false) && src.deleteRecursively())
+            if (!moved) {
+                throw IOException("迁移保险箱失败：${src.name}")
+            }
+            movedCount++
+        }
+        context.config.vaultStorageDir = if (cleanNew.isEmpty()) "" else newRoot.absolutePath
+        VaultSession.lockAll()
+        return movedCount
+    }
+
+    private fun ensureNoMedia(dir: File) {
+        val noMedia = File(dir, ".nomedia")
+        if (dir.exists() && !noMedia.exists()) {
+            runCatching { noMedia.createNewFile() }
+        }
+    }
+
     fun vaultDir(context: Context, vaultId: String): File = File(vaultsRootDir(context), vaultId)
 
     private fun itemsDir(context: Context, vaultId: String): File =
         File(vaultDir(context, vaultId), ITEMS_DIR).apply { mkdirs() }
 
     fun listVaults(context: Context): List<VaultMeta> {
+        migrateLegacyVaultsIfNeeded(context)
         val root = vaultsRootDir(context)
         val dirs = root.listFiles()?.filter { it.isDirectory && File(it, VERIFY_FILE).isFile }.orEmpty()
         return dirs.map { dir ->
