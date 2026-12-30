@@ -2,6 +2,7 @@ package org.fossify.gallery.activities
 
 import android.content.ClipData
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -11,6 +12,7 @@ import android.provider.MediaStore.Video
 import android.view.ViewGroup
 import android.widget.RelativeLayout
 import android.widget.Toast
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.dialogs.CreateNewFolderDialog
 import org.fossify.commons.dialogs.FilePickerDialog
@@ -23,6 +25,8 @@ import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.checkWhatsNew
 import org.fossify.commons.extensions.deleteFiles
+import org.fossify.commons.extensions.getColoredDrawableWithColor
+import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getDoesFilePathExist
 import org.fossify.commons.extensions.getFileCount
 import org.fossify.commons.extensions.getFilePublicUri
@@ -95,6 +99,7 @@ import org.fossify.gallery.extensions.getDirectorySortingValue
 import org.fossify.gallery.extensions.getDirsToShow
 import org.fossify.gallery.extensions.getDistinctPath
 import org.fossify.gallery.extensions.getFavoritePaths
+import org.fossify.gallery.extensions.getFolderNameFromPath
 import org.fossify.gallery.extensions.getNoMediaFoldersSync
 import org.fossify.gallery.extensions.getOTGFolderChildrenNames
 import org.fossify.gallery.extensions.getSortedDirectories
@@ -151,7 +156,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 class MainActivity : SimpleActivity(), DirectoryOperationsListener {
-    override var isSearchBarEnabled = true
+    override var isSearchBarEnabled = false
     
     companion object {
         private const val PICK_MEDIA = 2
@@ -231,6 +236,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         refreshMenuItems()
 
         setupEdgeToEdge(
+            padTopSystem = listOf(binding.mainAppbar),
             padBottomImeAndSystem = listOf(binding.directoriesGrid)
         )
 
@@ -345,16 +351,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             mOpenedSubfolders.add("")
         }
 
-        if (!binding.mainMenu.isSearchOpen) {
-            refreshMenuItems()
-            tryLoadGallery()
-        }
-
-        if (config.searchAllFilesByDefault) {
-            binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_files))
-        } else {
-            binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_folders))
-        }
+        refreshMenuItems()
+        updateMainToolbarTitle()
+        tryLoadGallery()
     }
 
     override fun onPause() {
@@ -399,16 +398,14 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     }
 
     override fun onBackPressedCompat(): Boolean {
-        return if (binding.mainMenu.isSearchOpen) {
-            binding.mainMenu.closeSearch()
-            true
-        } else if (mCurrentPathPrefix.isNotEmpty()) {
+        return if (mCurrentPathPrefix.isNotEmpty()) {
             if (mOpenedSubfolders.size > 1) {
                 mOpenedSubfolders.removeAt(mOpenedSubfolders.lastIndex)
                 mCurrentPathPrefix = mOpenedSubfolders.last()
             } else {
                 mCurrentPathPrefix = ""
             }
+            updateMainToolbarTitle()
             setupAdapter(mDirs)
             true
         } else {
@@ -454,7 +451,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     private fun refreshMenuItems() {
         if (!mIsThirdPartyIntent) {
-            binding.mainMenu.requireToolbar().menu.apply {
+            binding.mainToolbar.menu.apply {
                 findItem(R.id.column_count).isVisible = config.viewTypeFolders == VIEW_TYPE_GRID
                 findItem(R.id.set_as_default_folder).isVisible = !config.defaultFolder.isEmpty()
                 findItem(R.id.open_recycle_bin).isVisible =
@@ -464,7 +461,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             }
         }
 
-        binding.mainMenu.requireToolbar().menu.apply {
+        binding.mainToolbar.menu.apply {
             findItem(R.id.toggle_group_subfolders)?.isChecked = config.groupDirectSubfolders
             findItem(R.id.temporarily_show_hidden).isVisible = !config.shouldShowHidden
             findItem(R.id.stop_showing_hidden).isVisible =
@@ -482,25 +479,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             R.menu.menu_main
         }
 
-        binding.mainMenu.requireToolbar().inflateMenu(menuId)
-        binding.mainMenu.toggleHideOnScroll(!config.scrollHorizontally)
-        binding.mainMenu.setupMenu()
-
-        binding.mainMenu.onSearchOpenListener = {
-            if (config.searchAllFilesByDefault) {
-                launchSearchActivity()
-            }
+        binding.mainToolbar.menu.clear()
+        binding.mainToolbar.inflateMenu(menuId)
+        binding.mainToolbar.setNavigationOnClickListener {
+            onBackPressedCompat()
         }
 
-        binding.mainMenu.onSearchTextChangedListener = { text ->
-            setupAdapter(mDirsIgnoringSearch, text)
-            binding.directoriesRefreshLayout.isEnabled =
-                text.isEmpty() && config.enablePullToRefresh
-            binding.directoriesSwitchSearching.beVisibleIf(text.isNotEmpty())
-        }
-
-        binding.mainMenu.requireToolbar().setOnMenuItemClickListener { menuItem ->
+        binding.mainToolbar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
+                R.id.search -> launchSearchActivity()
                 R.id.sort -> showSortingDialog()
                 R.id.filter -> showFilterMediaDialog()
                 R.id.open_camera -> launchCamera()
@@ -526,10 +513,41 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             }
             return@setOnMenuItemClickListener true
         }
+        updateMenuColors()
+        updateMainToolbarTitle()
     }
 
     private fun updateMenuColors() {
-        binding.mainMenu.updateColors()
+        val primaryColor = getProperPrimaryColor()
+        val contrastColor = primaryColor.getContrastColor()
+        binding.mainAppbar.setBackgroundColor(primaryColor)
+        binding.mainToolbar.setBackgroundColor(primaryColor)
+        binding.mainToolbar.setTitleTextColor(contrastColor)
+        binding.mainToolbar.overflowIcon = resources.getColoredDrawableWithColor(
+            org.fossify.commons.R.drawable.ic_three_dots_vector,
+            contrastColor
+        )
+        val menu = binding.mainToolbar.menu
+        for (i in 0 until menu.size()) {
+            menu.getItem(i).icon?.mutate()?.setTint(contrastColor)
+        }
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
+            (contrastColor == Color.BLACK)
+        updateMainToolbarTitle()
+    }
+
+    private fun updateMainToolbarTitle() {
+        val contrastColor = getProperPrimaryColor().getContrastColor()
+        if (mCurrentPathPrefix.isEmpty()) {
+            binding.mainToolbar.title = getString(R.string.app_launcher_name)
+            binding.mainToolbar.navigationIcon = null
+        } else {
+            binding.mainToolbar.title = getFolderNameFromPath(mCurrentPathPrefix)
+            binding.mainToolbar.navigationIcon = resources.getColoredDrawableWithColor(
+                org.fossify.commons.R.drawable.ic_arrow_left_vector,
+                contrastColor
+            )
+        }
     }
 
     private fun getRecyclerAdapter() = binding.directoriesGrid.adapter as? DirectoryAdapter
@@ -653,10 +671,6 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         Intent(this, SearchActivity::class.java).apply {
             startActivity(this)
         }
-
-        binding.mainMenu.postDelayed({
-            binding.mainMenu.closeSearch()
-        }, 500)
     }
 
     private fun showSortingDialog() {
@@ -713,6 +727,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         mOpenedSubfolders.clear()
         mOpenedSubfolders.add("")
         refreshMenuItems()
+        updateMainToolbarTitle()
         binding.directoriesGrid.adapter = null
         setupAdapter(mDirs)
     }
@@ -1466,11 +1481,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.directoriesEmptyPlaceholder.beVisibleIf(dirs.isEmpty() && mLoadedInitialPhotos)
         binding.directoriesEmptyPlaceholder2.beVisibleIf(dirs.isEmpty() && mLoadedInitialPhotos)
 
-        if (binding.mainMenu.isSearchOpen) {
-            binding.directoriesEmptyPlaceholder.text =
-                getString(org.fossify.commons.R.string.no_items_found)
-            binding.directoriesEmptyPlaceholder2.beGone()
-        } else if (dirs.isEmpty() && config.filterMedia == getDefaultFileFilter()) {
+        if (dirs.isEmpty() && config.filterMedia == getDefaultFileFilter()) {
             if (isRPlus() && !isExternalStorageManager()) {
                 binding.directoriesEmptyPlaceholder.text =
                     getString(org.fossify.commons.R.string.no_items_found)
@@ -1501,7 +1512,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     private fun setupAdapter(
         dirs: ArrayList<Directory>,
-        textToSearch: String = binding.mainMenu.getCurrentQuery(),
+        textToSearch: String = "",
         forceRecreate: Boolean = false
     ) {
         val currAdapter = binding.directoriesGrid.adapter
@@ -1537,6 +1548,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 } else {
                     mCurrentPathPrefix = path
                     mOpenedSubfolders.add(path)
+                    updateMainToolbarTitle()
                     setupAdapter(mDirs, "")
                 }
             }.apply {
