@@ -1,6 +1,9 @@
 package org.fossify.gallery.crypto
 
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.LayoutInflater
+import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
@@ -44,6 +47,12 @@ object EncryptFileDialogHelper {
     ) {
         val dialogBinding = DialogEncryptOptionsBinding.inflate(LayoutInflater.from(activity))
         dialogBinding.encryptTargetHint.text = targetHint
+        applyPasswordMask(dialogBinding.encryptPasswordInput, false)
+        applyPasswordMask(dialogBinding.encryptPasswordConfirm, false)
+        dialogBinding.encryptShowPasswordCheckbox.setOnCheckedChangeListener { _, checked ->
+            applyPasswordMask(dialogBinding.encryptPasswordInput, checked)
+            applyPasswordMask(dialogBinding.encryptPasswordConfirm, checked)
+        }
 
         val dialog = AlertDialog.Builder(activity)
             .setTitle(title)
@@ -71,6 +80,18 @@ object EncryptFileDialogHelper {
             }
         }
         dialog.show()
+    }
+
+    fun applyPasswordMask(editText: EditText, showPlainText: Boolean) {
+        val selStart = editText.selectionStart.coerceAtLeast(0)
+        val selEnd = editText.selectionEnd.coerceAtLeast(0)
+        editText.transformationMethod = if (showPlainText) {
+            HideReturnsTransformationMethod.getInstance()
+        } else {
+            PasswordTransformationMethod.getInstance()
+        }
+        val len = editText.text?.length ?: 0
+        editText.setSelection(selStart.coerceAtMost(len), selEnd.coerceAtMost(len))
     }
 
     fun encryptSingleFileWithDialog(

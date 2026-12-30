@@ -301,6 +301,7 @@
     <string name="encrypted_mode_sec2">密藏 SEC2 (.ssa)</string>
     <string name="encrypted_password_hint">请输入加解密口令</string>
     <string name="encrypted_password_confirm_hint">请再次确认口令</string>
+    <string name="encrypted_show_password">显示口令</string>
     <string name="encrypted_shred_original">加密完成后快速粉碎原文件</string>
     <string name="encrypted_shred_after_decrypt">解密完成后快速粉碎原加密文件</string>
     <string name="encrypted_password_not_saved_note">口令绝不落盘保存；若遗忘口令将无法恢复加密文件。</string>

@@ -410,6 +410,10 @@ class EncryptedFilesActivity : SimpleActivity() {
         val dlgBinding = DialogDecryptPasswordBinding.inflate(LayoutInflater.from(this))
         dlgBinding.decryptTargetHint.text = hint
         dlgBinding.decryptShredCheckbox.beVisibleIf(showShredOption)
+        EncryptFileDialogHelper.applyPasswordMask(dlgBinding.decryptPasswordInput, false)
+        dlgBinding.decryptShowPasswordCheckbox.setOnCheckedChangeListener { _, checked ->
+            EncryptFileDialogHelper.applyPasswordMask(dlgBinding.decryptPasswordInput, checked)
+        }
 
         val dialog = AlertDialog.Builder(this)
             .setTitle(title)
