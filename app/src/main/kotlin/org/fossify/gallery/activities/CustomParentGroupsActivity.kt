@@ -1,6 +1,7 @@
 package org.fossify.gallery.activities
 
 import android.os.Bundle
+import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -101,6 +102,7 @@ class CustomParentGroupsActivity : SimpleActivity() {
 
         val selectedSet = config.customParentGroupFolders.map { it.trimEnd('/') }.toHashSet()
         val childrenByParent = LinkedHashMap<String, LinkedHashSet<String>>()
+        val sizeByParent = LinkedHashMap<String, Long>()
 
         val validDirs = dirs.filter { !it.areFavorites() && !it.isRecycleBin() && !config.isPrivateFolder(it.path) }
         for (dir in validDirs) {
@@ -110,6 +112,7 @@ class CustomParentGroupsActivity : SimpleActivity() {
                 val p = cursor.absolutePath.trimEnd('/')
                 if (stopRoots.contains(p.lowercase(Locale.ROOT))) break
                 childrenByParent.getOrPut(p) { LinkedHashSet() }.add(dir.name)
+                sizeByParent[p] = (sizeByParent[p] ?: 0L) + dir.size
                 cursor = cursor.parentFile
             }
         }
@@ -130,6 +133,7 @@ class CustomParentGroupsActivity : SimpleActivity() {
                     displayName = getFolderNameFromPath(path),
                     displayPath = toShortRelativePath(path, intRoot, sdRoot),
                     childAlbumNames = subAlbums.toList().sortedBy { it.lowercase(Locale.getDefault()) },
+                    totalSizeBytes = sizeByParent[path] ?: 0L,
                     isSelected = isChecked,
                 )
             }
@@ -155,6 +159,7 @@ class CustomParentGroupsActivity : SimpleActivity() {
         val displayName: String,
         val displayPath: String,
         val childAlbumNames: List<String>,
+        val totalSizeBytes: Long,
         var isSelected: Boolean,
     )
 
@@ -183,7 +188,12 @@ class CustomParentGroupsActivity : SimpleActivity() {
                 b.customParentCheckbox.isChecked = item.isSelected
                 b.customParentName.text = item.displayName
                 b.customParentPath.text = item.displayPath
-                b.customParentCount.text = getString(R.string.custom_parent_subalbum_count, item.childAlbumNames.size)
+                b.customParentCount.text = if (item.totalSizeBytes > 0L) {
+                    val sizeStr = Formatter.formatShortFileSize(this@CustomParentGroupsActivity, item.totalSizeBytes)
+                    getString(R.string.parent_group_album_count_size, item.childAlbumNames.size, sizeStr)
+                } else {
+                    getString(R.string.custom_parent_subalbum_count, item.childAlbumNames.size)
+                }
 
                 val previewText = if (item.childAlbumNames.isNotEmpty()) {
                     val joined = item.childAlbumNames.take(6).joinToString("、")

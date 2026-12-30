@@ -273,6 +273,7 @@
     <string name="custom_parent_groups_title_count">自定义父级分组（已选 %d）</string>
     <string name="custom_parent_groups_placeholder">直接勾选下方候选父级目录（或点右上角 + 手动选择），该目录下的子相册将汇总为一张以末级目录命名的卡片，点进去直接平铺展示子相册。</string>
     <string name="custom_parent_subalbum_count">%d 个子相册</string>
+    <string name="parent_group_album_count_size">%1$d 个相册 · %2$s</string>
     <string name="custom_parent_preview_format">包含：%s</string>
     <string name="custom_parent_preview_empty">手动添加的目录（当前暂无匹配子相册）</string>
     <string name="private_folders_title">私密文件夹</string>

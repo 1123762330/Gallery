@@ -305,6 +305,7 @@
     <string name="custom_parent_groups_title_count">Custom parent groups (%d)</string>
     <string name="custom_parent_groups_placeholder">Check any parent folder below (or tap + to pick manually). Sub-albums under it will merge into one card named after that folder.</string>
     <string name="custom_parent_subalbum_count">%d albums</string>
+    <string name="parent_group_album_count_size">%1$d albums · %2$s</string>
     <string name="custom_parent_preview_format">Includes: %s</string>
     <string name="custom_parent_preview_empty">Manually added folder (0 matched albums currently)</string>
     <string name="private_folders_title">Private folders</string>

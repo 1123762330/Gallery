@@ -330,7 +330,7 @@ fun Context.getDirsToShow(
                 sortValue = ""
             ).apply {
                 containsMediaFilesDirectly = false
-                subfoldersCount = max(2, children.size)
+                subfoldersCount = children.size
                 subfoldersMediaCount = totalMedia
             }
             baseDirs.removeAll { it.path.trimEnd('/').equals(parentPath, ignoreCase = true) }

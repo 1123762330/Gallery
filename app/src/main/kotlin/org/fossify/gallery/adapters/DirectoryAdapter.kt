@@ -6,6 +6,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Icon
 import android.text.TextUtils
+import android.text.format.Formatter
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
@@ -958,8 +959,21 @@ class DirectoryAdapter(
                 dirLocation.setImageResource(if (directory.location == LOCATION_SD) org.fossify.commons.R.drawable.ic_sd_card_vector else org.fossify.commons.R.drawable.ic_usb_vector)
             }
 
-            photoCnt.text = directory.subfoldersMediaCount.toString()
-            photoCnt.beVisibleIf(showMediaCount == FOLDER_MEDIA_CNT_LINE)
+            val isParentGroup = config.isCustomParentGroupFolder(directory.path) ||
+                (groupDirectSubfolders && directory.subfoldersCount > 1)
+            val parentGroupSummary = if (isParentGroup) {
+                val sizeStr = Formatter.formatShortFileSize(activity, directory.size)
+                activity.getString(R.string.parent_group_album_count_size, directory.subfoldersCount, sizeStr)
+            } else {
+                ""
+            }
+
+            photoCnt.text = if (isParentGroup) {
+                parentGroupSummary
+            } else {
+                directory.subfoldersMediaCount.toString()
+            }
+            photoCnt.beVisibleIf(showMediaCount == FOLDER_MEDIA_CNT_LINE || isParentGroup)
 
             if (limitFolderTitle) {
                 dirName.setSingleLine()
@@ -967,14 +981,8 @@ class DirectoryAdapter(
             }
 
             var nameCount = directory.name
-            if (showMediaCount == FOLDER_MEDIA_CNT_BRACKETS) {
+            if (!isParentGroup && showMediaCount == FOLDER_MEDIA_CNT_BRACKETS) {
                 nameCount += " (${directory.subfoldersMediaCount})"
-            }
-
-            if (groupDirectSubfolders) {
-                if (directory.subfoldersCount > 1) {
-                    nameCount += " [${directory.subfoldersCount}]"
-                }
             }
 
             dirName.text = nameCount
