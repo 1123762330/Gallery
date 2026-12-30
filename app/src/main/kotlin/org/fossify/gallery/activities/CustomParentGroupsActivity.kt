@@ -1,36 +1,36 @@
 package org.fossify.gallery.activities
 
 import android.os.Bundle
-import android.view.ContextThemeWrapper
-import android.view.Gravity
-import android.view.Menu
-import android.view.View
+import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.appcompat.widget.PopupMenu
-import org.fossify.commons.activities.BaseSimpleActivity
-import org.fossify.commons.adapters.MyRecyclerViewAdapter
+import androidx.recyclerview.widget.RecyclerView
 import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.beVisibleIf
-import org.fossify.commons.extensions.getPopupMenuTheme
+import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.setupViewBackground
+import org.fossify.commons.extensions.internalStoragePath
+import org.fossify.commons.extensions.sdCardPath
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
-import org.fossify.commons.interfaces.RefreshRecyclerViewListener
-import org.fossify.commons.views.MyRecyclerView
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivityManageFoldersBinding
-import org.fossify.gallery.databinding.ItemManageFolderBinding
+import org.fossify.gallery.databinding.ItemCustomParentGroupBinding
 import org.fossify.gallery.extensions.config
+import org.fossify.gallery.extensions.getCachedDirectories
+import org.fossify.gallery.extensions.getFolderNameFromPath
+import org.fossify.gallery.models.Directory
+import java.io.File
+import java.util.Locale
 
-class CustomParentGroupsActivity : SimpleActivity(), RefreshRecyclerViewListener {
+class CustomParentGroupsActivity : SimpleActivity() {
 
     private val binding by viewBinding(ActivityManageFoldersBinding::inflate)
+    private val candidates = ArrayList<CandidateParent>()
+    private lateinit var candidateAdapter: CandidateParentAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
-        updateFolders()
         setupOptionsMenu()
         binding.manageFoldersToolbar.title = getString(R.string.custom_parent_groups_title)
 
@@ -39,6 +39,10 @@ class CustomParentGroupsActivity : SimpleActivity(), RefreshRecyclerViewListener
             padBottomSystem = listOf(binding.manageFoldersList)
         )
         setupMaterialScrollListener(binding.manageFoldersList, binding.manageFoldersAppbar)
+
+        candidateAdapter = CandidateParentAdapter()
+        binding.manageFoldersList.adapter = candidateAdapter
+        loadCandidates()
     }
 
     override fun onResume() {
@@ -46,131 +50,162 @@ class CustomParentGroupsActivity : SimpleActivity(), RefreshRecyclerViewListener
         setupTopAppBar(binding.manageFoldersAppbar, NavigationIcon.Arrow)
     }
 
-    private fun updateFolders() {
-        val folders = ArrayList(config.customParentGroupFolders.sorted())
-        binding.manageFoldersPlaceholder.apply {
-            text = getString(R.string.custom_parent_groups_placeholder)
-            beVisibleIf(folders.isEmpty())
-            setTextColor(getProperTextColor())
-        }
-
-        val adapter = CustomParentFoldersAdapter(this, folders, this, binding.manageFoldersList) {}
-        binding.manageFoldersList.adapter = adapter
-    }
-
     private fun setupOptionsMenu() {
         binding.manageFoldersToolbar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
-                R.id.add_folder -> addFolder()
+                R.id.add_folder -> addFolderManually()
                 else -> return@setOnMenuItemClickListener false
             }
             return@setOnMenuItemClickListener true
         }
     }
 
-    override fun refreshItems() {
-        updateFolders()
-    }
-
-    private fun addFolder() {
+    private fun addFolderManually() {
         FilePickerDialog(this, config.lastFilepickerPath, false, config.shouldShowHidden, false, true) {
             config.lastFilepickerPath = it
             config.addCustomParentGroupFolder(it)
-            updateFolders()
+            loadCandidates()
         }
     }
 
-    private class CustomParentFoldersAdapter(
-        activity: BaseSimpleActivity,
-        val folders: ArrayList<String>,
-        val listener: RefreshRecyclerViewListener?,
-        recyclerView: MyRecyclerView,
-        itemClick: (Any) -> Unit,
-    ) : MyRecyclerViewAdapter(activity, recyclerView, itemClick) {
-
-        init {
-            setupDragListener(true)
-        }
-
-        override fun getActionMenuId() = org.fossify.commons.R.menu.cab_remove_only
-
-        override fun prepareActionMode(menu: Menu) {}
-
-        override fun actionItemPressed(id: Int) {
-            if (id == org.fossify.commons.R.id.cab_remove) {
-                removeSelection()
-            }
-        }
-
-        override fun getSelectableItemCount() = folders.size
-
-        override fun getIsItemSelectable(position: Int) = true
-
-        override fun getItemSelectionKey(position: Int) = folders.getOrNull(position)?.hashCode()
-
-        override fun getItemKeyPosition(key: Int) = folders.indexOfFirst { it.hashCode() == key }
-
-        override fun onActionModeCreated() {}
-
-        override fun onActionModeDestroyed() {}
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-            return createViewHolder(ItemManageFolderBinding.inflate(layoutInflater, parent, false).root)
-        }
-
-        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val folder = folders[position]
-            holder.bindView(folder, true, true) { itemView, _ ->
-                setupView(itemView, folder)
-            }
-            bindViewHolder(holder)
-        }
-
-        override fun getItemCount() = folders.size
-
-        private fun setupView(view: View, folder: String) {
-            ItemManageFolderBinding.bind(view).apply {
-                root.setupViewBackground(activity)
-                manageFolderHolder.isSelected = selectedKeys.contains(folder.hashCode())
-                manageFolderTitle.apply {
-                    text = folder
-                    setTextColor(context.getProperTextColor())
-                }
-                overflowMenuIcon.drawable.apply {
-                    mutate()
-                    setTint(activity.getProperTextColor())
-                }
-                overflowMenuIcon.setOnClickListener {
-                    showPopupMenu(overflowMenuAnchor, folder)
+    private fun loadCandidates() {
+        getCachedDirectories(false, false) { dirs ->
+            val built = buildCandidateList(dirs)
+            runOnUiThread {
+                candidates.clear()
+                candidates.addAll(built)
+                candidateAdapter.notifyDataSetChanged()
+                updateToolbarSubtitle()
+                binding.manageFoldersPlaceholder.apply {
+                    text = getString(R.string.custom_parent_groups_placeholder)
+                    beVisibleIf(candidates.isEmpty())
+                    setTextColor(getProperTextColor())
                 }
             }
         }
+    }
 
-        private fun showPopupMenu(view: View, folder: String) {
-            finishActMode()
-            val contextTheme = ContextThemeWrapper(activity, activity.getPopupMenuTheme())
-            PopupMenu(contextTheme, view, Gravity.END).apply {
-                inflate(getActionMenuId())
-                setOnMenuItemClickListener { item ->
-                    if (item.itemId == org.fossify.commons.R.id.cab_remove) {
-                        selectedKeys.clear()
-                        selectedKeys.add(folder.hashCode())
-                        removeSelection()
+    private fun updateToolbarSubtitle() {
+        val selectedCount = config.customParentGroupFolders.size
+        binding.manageFoldersToolbar.title = if (selectedCount > 0) {
+            getString(R.string.custom_parent_groups_title_count, selectedCount)
+        } else {
+            getString(R.string.custom_parent_groups_title)
+        }
+    }
+
+    private fun buildCandidateList(dirs: ArrayList<Directory>): List<CandidateParent> {
+        val intRoot = internalStoragePath.trimEnd('/')
+        val sdRoot = sdCardPath.trimEnd('/')
+        val stopRoots = setOf(intRoot, sdRoot, "", "/storage", "/storage/emulated").map { it.lowercase(Locale.ROOT) }.toSet()
+
+        val selectedSet = config.customParentGroupFolders.map { it.trimEnd('/') }.toHashSet()
+        val childrenByParent = LinkedHashMap<String, LinkedHashSet<String>>()
+
+        val validDirs = dirs.filter { !it.areFavorites() && !it.isRecycleBin() && !config.isPrivateFolder(it.path) }
+        for (dir in validDirs) {
+            val cleanDirPath = dir.path.trimEnd('/')
+            var cursor = File(cleanDirPath).parentFile
+            while (cursor != null) {
+                val p = cursor.absolutePath.trimEnd('/')
+                if (stopRoots.contains(p.lowercase(Locale.ROOT))) break
+                childrenByParent.getOrPut(p) { LinkedHashSet() }.add(dir.name)
+                cursor = cursor.parentFile
+            }
+        }
+
+        // Ensure all already-selected custom parents are always shown even if empty or manually picked
+        for (sel in selectedSet) {
+            childrenByParent.putIfAbsent(sel, LinkedHashSet())
+        }
+
+        return childrenByParent.entries
+            .filter { (path, subAlbums) ->
+                selectedSet.any { it.equals(path, ignoreCase = true) } || subAlbums.size >= 2
+            }
+            .map { (path, subAlbums) ->
+                val isChecked = selectedSet.any { it.equals(path, ignoreCase = true) }
+                CandidateParent(
+                    path = path,
+                    displayName = getFolderNameFromPath(path),
+                    displayPath = toShortRelativePath(path, intRoot, sdRoot),
+                    childAlbumNames = subAlbums.toList().sortedBy { it.lowercase(Locale.getDefault()) },
+                    isSelected = isChecked,
+                )
+            }
+            .sortedWith(
+                compareByDescending<CandidateParent> { it.isSelected }
+                    .thenByDescending { it.childAlbumNames.size }
+                    .thenBy { it.displayPath.lowercase(Locale.getDefault()) }
+            )
+    }
+
+    private fun toShortRelativePath(absPath: String, intRoot: String, sdRoot: String): String {
+        if (intRoot.isNotEmpty() && absPath.startsWith("$intRoot/", ignoreCase = true)) {
+            return absPath.substring(intRoot.length + 1)
+        }
+        if (sdRoot.isNotEmpty() && absPath.startsWith("$sdRoot/", ignoreCase = true)) {
+            return "SD/${absPath.substring(sdRoot.length + 1)}"
+        }
+        return absPath
+    }
+
+    private data class CandidateParent(
+        val path: String,
+        val displayName: String,
+        val displayPath: String,
+        val childAlbumNames: List<String>,
+        var isSelected: Boolean,
+    )
+
+    private inner class CandidateParentAdapter : RecyclerView.Adapter<CandidateParentAdapter.Holder>() {
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val itemBinding = ItemCustomParentGroupBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            return Holder(itemBinding)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            holder.bind(candidates[position])
+        }
+
+        override fun getItemCount(): Int = candidates.size
+
+        inner class Holder(private val b: ItemCustomParentGroupBinding) : RecyclerView.ViewHolder(b.root) {
+            fun bind(item: CandidateParent) {
+                val textColor = getProperTextColor()
+                val primaryColor = getProperPrimaryColor()
+                b.customParentName.setTextColor(textColor)
+                b.customParentPath.setTextColor(textColor)
+                b.customParentPreview.setTextColor(textColor)
+                b.customParentCount.setTextColor(if (item.isSelected) primaryColor else textColor)
+
+                b.customParentCheckbox.isChecked = item.isSelected
+                b.customParentName.text = item.displayName
+                b.customParentPath.text = item.displayPath
+                b.customParentCount.text = getString(R.string.custom_parent_subalbum_count, item.childAlbumNames.size)
+
+                val previewText = if (item.childAlbumNames.isNotEmpty()) {
+                    val joined = item.childAlbumNames.take(6).joinToString("、")
+                    val suffix = if (item.childAlbumNames.size > 6) "…" else ""
+                    getString(R.string.custom_parent_preview_format, "$joined$suffix")
+                } else {
+                    getString(R.string.custom_parent_preview_empty)
+                }
+                b.customParentPreview.text = previewText
+
+                b.root.setOnClickListener {
+                    val next = !item.isSelected
+                    item.isSelected = next
+                    if (next) {
+                        config.addCustomParentGroupFolder(item.path)
+                    } else {
+                        config.removeCustomParentGroupFolder(item.path)
                     }
-                    true
+                    b.customParentCheckbox.isChecked = next
+                    b.customParentCount.setTextColor(if (next) primaryColor else textColor)
+                    updateToolbarSubtitle()
                 }
-                show()
-            }
-        }
-
-        private fun removeSelection() {
-            val selectedFolders = folders.filter { selectedKeys.contains(it.hashCode()) }
-            val positions = getSelectedItemPositions()
-            selectedFolders.forEach { activity.config.removeCustomParentGroupFolder(it) }
-            folders.removeAll(selectedFolders.toSet())
-            removeSelectedItems(positions)
-            if (folders.isEmpty()) {
-                listener?.refreshItems()
             }
         }
     }
