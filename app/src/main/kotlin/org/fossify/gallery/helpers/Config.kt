@@ -660,6 +660,18 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getInt(PRIVATE_FOLDERS_PROTECTION_TYPE, PROTECTION_PATTERN)
         set(type) = prefs.edit().putInt(PRIVATE_FOLDERS_PROTECTION_TYPE, type).apply()
 
+    var isVaultGatePasswordProtectionOn: Boolean
+        get() = prefs.getBoolean(VAULT_GATE_PASSWORD_PROTECTION, false)
+        set(enabled) = prefs.edit().putBoolean(VAULT_GATE_PASSWORD_PROTECTION, enabled).apply()
+
+    var vaultGatePasswordHash: String
+        get() = prefs.getString(VAULT_GATE_PASSWORD_HASH, "")!!
+        set(hash) = prefs.edit().putString(VAULT_GATE_PASSWORD_HASH, hash).apply()
+
+    var vaultGateProtectionType: Int
+        get() = prefs.getInt(VAULT_GATE_PROTECTION_TYPE, PROTECTION_PATTERN)
+        set(type) = prefs.edit().putInt(VAULT_GATE_PROTECTION_TYPE, type).apply()
+
     var vaultStorageDir: String
         get() = prefs.getString(VAULT_STORAGE_DIR, "")!!
         set(dir) = prefs.edit().putString(VAULT_STORAGE_DIR, dir.trimEnd('/')).apply()

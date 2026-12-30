@@ -372,6 +372,8 @@
 
     <!-- 保险箱（ReFra 同款多箱 + 外部隐藏目录 AES-256-GCM 加密） -->
     <string name="vault_title">保险箱</string>
+    <string name="vault_gate_lock_settings">保险箱主锁（图案/PIN/指纹）</string>
+    <string name="vault_card_subtitle_format">%1$d 项 · %2$s</string>
     <string name="vault_move_to_action">移入保险箱</string>
     <string name="vault_create_title">新建保险箱</string>
     <string name="vault_create_new_option">+ 新建保险箱</string>

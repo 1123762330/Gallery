@@ -404,6 +404,8 @@
 
     <!-- Vault (ReFra-style multi-vault with external hidden AES-256-GCM storage) -->
     <string name="vault_title">Vault</string>
+    <string name="vault_gate_lock_settings">Vault main lock (Pattern/PIN/Fingerprint)</string>
+    <string name="vault_card_subtitle_format">%1$d items · %2$s</string>
     <string name="vault_move_to_action">Move to vault</string>
     <string name="vault_create_title">Create vault</string>
     <string name="vault_create_new_option">+ Create new vault</string>

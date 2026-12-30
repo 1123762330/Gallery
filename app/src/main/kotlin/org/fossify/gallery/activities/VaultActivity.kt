@@ -15,8 +15,11 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.commons.dialogs.SecurityDialog
 import org.fossify.commons.extensions.beGone
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
@@ -27,6 +30,8 @@ import org.fossify.commons.extensions.isExternalStorageManager
 import org.fossify.commons.extensions.toast
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
+import org.fossify.commons.helpers.PROTECTION_FINGERPRINT
+import org.fossify.commons.helpers.SHOW_ALL_TABS
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.gallery.BuildConfig
@@ -34,6 +39,7 @@ import org.fossify.gallery.R
 import org.fossify.gallery.crypto.EncryptFileDialogHelper
 import org.fossify.gallery.databinding.ActivityVaultBinding
 import org.fossify.gallery.databinding.DialogVaultViewerBinding
+import org.fossify.gallery.databinding.ItemVaultCardBinding
 import org.fossify.gallery.databinding.ItemVaultMediaBinding
 import org.fossify.gallery.extensions.config
 import org.fossify.gallery.extensions.launchGrantAllFilesIntent
@@ -50,6 +56,7 @@ class VaultActivity : SimpleActivity() {
 
     private val binding by viewBinding(ActivityVaultBinding::inflate)
 
+    private var isGateUnlocked = false
     private val vaults = ArrayList<VaultMeta>()
     private var activeVault: VaultMeta? = null
     private val items = ArrayList<VaultItem>()
@@ -63,6 +70,7 @@ class VaultActivity : SimpleActivity() {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
 
+    private lateinit var vaultListAdapter: VaultListAdapter
     private lateinit var mediaAdapter: VaultMediaAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,9 +81,13 @@ class VaultActivity : SimpleActivity() {
 
         setupEdgeToEdge(
             padTopSystem = listOf(binding.vaultAppbar),
-            padBottomSystem = listOf(binding.vaultSelectionBar, binding.vaultGrid)
+            padBottomSystem = listOf(binding.vaultSelectionBar, binding.vaultList, binding.vaultGrid)
         )
-        setupMaterialScrollListener(binding.vaultGrid, binding.vaultAppbar)
+        setupMaterialScrollListener(binding.vaultList, binding.vaultAppbar)
+
+        vaultListAdapter = VaultListAdapter()
+        binding.vaultList.layoutManager = LinearLayoutManager(this)
+        binding.vaultList.adapter = vaultListAdapter
 
         mediaAdapter = VaultMediaAdapter()
         binding.vaultGrid.layoutManager = GridLayoutManager(this, 3)
@@ -83,20 +95,46 @@ class VaultActivity : SimpleActivity() {
 
         setupControls()
         setupToolbarMenu()
-        reloadVaultList(autoPromptUnlock = true)
+
+        if (config.isVaultGatePasswordProtectionOn) {
+            binding.vaultContent.beGone()
+            promptMainGateUnlock()
+        } else {
+            isGateUnlocked = true
+            binding.vaultContent.beVisible()
+            reloadVaultList()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         setupTopAppBar(binding.vaultAppbar, NavigationIcon.Arrow)
+        binding.vaultToolbar.setNavigationOnClickListener {
+            if (!onBackPressedCompat()) {
+                finish()
+            }
+        }
         suppressAutoLockOnce = false
         updatePermissionBanner()
+        refreshToolbarState()
     }
 
     override fun onStop() {
         super.onStop()
         if (!suppressAutoLockOnce && !isChangingConfigurations) {
-            lockAllAndClearUi()
+            lockAllAndReturnToList()
+            if (config.isVaultGatePasswordProtectionOn) {
+                isGateUnlocked = false
+                binding.vaultContent.beGone()
+            }
+        }
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (!isGateUnlocked && config.isVaultGatePasswordProtectionOn) {
+            binding.vaultContent.beGone()
+            promptMainGateUnlock()
         }
     }
 
@@ -114,24 +152,97 @@ class VaultActivity : SimpleActivity() {
             exitSelectionMode()
             return true
         }
+        if (activeVault != null) {
+            returnToVaultList()
+            return true
+        }
         return false
+    }
+
+    private fun promptMainGateUnlock() {
+        SecurityDialog(
+            this,
+            config.vaultGatePasswordHash,
+            config.vaultGateProtectionType,
+        ) { _, _, success ->
+            if (success) {
+                isGateUnlocked = true
+                binding.vaultContent.beVisible()
+                reloadVaultList()
+            } else {
+                finish()
+            }
+        }
+    }
+
+    private fun manageMainGateLock() {
+        if (!config.isVaultGatePasswordProtectionOn) {
+            SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
+                if (success) {
+                    config.isVaultGatePasswordProtectionOn = true
+                    config.vaultGatePasswordHash = hash
+                    config.vaultGateProtectionType = type
+                    val confirmMsg = if (type == PROTECTION_FINGERPRINT) {
+                        org.fossify.commons.R.string.fingerprint_setup_successfully
+                    } else {
+                        org.fossify.commons.R.string.protection_setup_successfully
+                    }
+                    ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
+                }
+            }
+            return
+        }
+
+        SecurityDialog(
+            this,
+            config.vaultGatePasswordHash,
+            config.vaultGateProtectionType,
+        ) { _, _, verified ->
+            if (!verified) return@SecurityDialog
+            AlertDialog.Builder(this)
+                .setTitle(R.string.vault_gate_lock_settings)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.lock_action_change),
+                        getString(R.string.lock_action_disable),
+                    )
+                ) { _, which ->
+                    if (which == 0) {
+                        SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
+                            if (setSuccess) {
+                                config.isVaultGatePasswordProtectionOn = true
+                                config.vaultGatePasswordHash = newHash
+                                config.vaultGateProtectionType = newType
+                                val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
+                                    org.fossify.commons.R.string.fingerprint_setup_successfully
+                                } else {
+                                    org.fossify.commons.R.string.protection_setup_successfully
+                                }
+                                ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
+                            }
+                        }
+                    } else {
+                        config.isVaultGatePasswordProtectionOn = false
+                        config.vaultGatePasswordHash = ""
+                        toast(R.string.encrypted_lock_disabled)
+                    }
+                }
+                .setNegativeButton(org.fossify.commons.R.string.cancel, null)
+                .show()
+        }
     }
 
     private fun setupControls() {
         val textColor = getProperTextColor()
-        val primaryColor = getProperPrimaryColor()
         binding.vaultPermissionText.setTextColor(textColor)
-        binding.vaultCurrentLabel.setTextColor(textColor)
         binding.vaultProgressLabel.setTextColor(textColor)
         binding.vaultEmptyText.setTextColor(textColor)
         binding.vaultSelectedCount.setTextColor(textColor)
-        binding.vaultSwitchBtn.setTextColor(primaryColor)
 
         binding.vaultPermissionGrantBtn.setOnClickListener {
             suppressAutoLockOnce = true
             launchGrantAllFilesIntent()
         }
-        binding.vaultSwitchBtn.setOnClickListener { showVaultSwitcherDialog() }
         binding.vaultSelectAllBtn.setOnClickListener {
             if (selectedIds.size == items.size) {
                 selectedIds.clear()
@@ -153,29 +264,29 @@ class VaultActivity : SimpleActivity() {
                     openCreateVaultDialog()
                     true
                 }
+                R.id.menu_vault_gate_lock -> {
+                    manageMainGateLock()
+                    true
+                }
                 R.id.menu_vault_lock_now -> {
-                    lockAllAndClearUi()
+                    lockAllAndReturnToList()
                     toast(R.string.vault_locked_toast)
-                    true
-                }
-                R.id.menu_vault_switch -> {
-                    showVaultSwitcherDialog()
-                    true
-                }
-                R.id.menu_vault_rename -> {
-                    renameActiveVault()
-                    true
-                }
-                R.id.menu_vault_restore_all -> {
-                    restoreAllInActiveVault()
                     true
                 }
                 R.id.menu_vault_storage_dir -> {
                     showStorageDirDialog()
                     true
                 }
+                R.id.menu_vault_rename -> {
+                    activeVault?.let { renameVault(it) }
+                    true
+                }
+                R.id.menu_vault_restore_all -> {
+                    activeVault?.let { restoreAllInVault(it) }
+                    true
+                }
                 R.id.menu_vault_delete -> {
-                    confirmDeleteActiveVault()
+                    activeVault?.let { confirmDeleteVault(it) }
                     true
                 }
                 else -> false
@@ -183,12 +294,40 @@ class VaultActivity : SimpleActivity() {
         }
     }
 
+    private fun refreshToolbarState() {
+        val current = activeVault
+        val inVault = current != null
+        binding.vaultToolbar.title = if (inVault) {
+            getString(R.string.vault_header_unlocked, current!!.name, items.size)
+        } else {
+            getString(R.string.vault_title)
+        }
+        binding.vaultToolbar.menu.apply {
+            findItem(R.id.menu_vault_create)?.isVisible = !inVault
+            findItem(R.id.menu_vault_gate_lock)?.isVisible = !inVault
+            findItem(R.id.menu_vault_storage_dir)?.isVisible = !inVault
+            findItem(R.id.menu_vault_rename)?.isVisible = inVault
+            findItem(R.id.menu_vault_restore_all)?.isVisible = inVault
+            findItem(R.id.menu_vault_delete)?.isVisible = inVault
+        }
+    }
+
     private fun updatePermissionBanner() {
         binding.vaultPermissionBanner.beVisibleIf(isRPlus() && !isExternalStorageManager())
     }
 
-    private fun lockAllAndClearUi() {
+    private fun returnToVaultList() {
+        activeVault = null
+        thumbCache.evictAll()
+        items.clear()
+        exitSelectionMode()
+        mediaAdapter.notifyDataSetChanged()
+        reloadVaultList()
+    }
+
+    private fun lockAllAndReturnToList() {
         VaultSession.lockAll()
+        activeVault = null
         thumbCache.evictAll()
         items.clear()
         exitSelectionMode()
@@ -199,61 +338,61 @@ class VaultActivity : SimpleActivity() {
         renderCurrentState()
     }
 
-    private fun reloadVaultList(autoPromptUnlock: Boolean) {
+    private fun reloadVaultList() {
+        if (!isGateUnlocked) return
         ensureBackgroundThread {
             val found = VaultEngine.listVaults(this)
             runOnUiThread {
                 vaults.clear()
                 vaults.addAll(found)
-                val currentId = activeVault?.id
-                activeVault = vaults.firstOrNull { it.id == currentId } ?: vaults.firstOrNull()
+                vaultListAdapter.notifyDataSetChanged()
                 renderCurrentState()
-                val target = activeVault
-                if (autoPromptUnlock && target != null) {
-                    val unlocked = VaultSession.get(target.id)
-                    if (unlocked != null) {
-                        loadItemsForVault(target, unlocked)
-                    } else {
-                        requestUnlockForVault(target)
-                    }
-                }
             }
         }
     }
 
     private fun renderCurrentState() {
+        refreshToolbarState()
         val current = activeVault
         if (current == null) {
-            binding.vaultSelectorBar.beGone()
             binding.vaultGrid.beGone()
-            binding.vaultEmptyState.beVisible()
-            binding.vaultEmptyText.text = getString(R.string.vault_empty_no_vaults)
-            binding.vaultEmptyActionBtn.beVisible()
-            binding.vaultEmptyActionBtn.text = getString(R.string.vault_create_title)
-            binding.vaultEmptyActionBtn.setOnClickListener { openCreateVaultDialog() }
+            if (vaults.isEmpty()) {
+                binding.vaultList.beGone()
+                binding.vaultEmptyState.beVisible()
+                binding.vaultEmptyText.text = getString(R.string.vault_empty_no_vaults)
+                binding.vaultEmptyActionBtn.beVisible()
+                binding.vaultEmptyActionBtn.text = getString(R.string.vault_create_title)
+                binding.vaultEmptyActionBtn.setOnClickListener { openCreateVaultDialog() }
+            } else {
+                binding.vaultEmptyState.beGone()
+                binding.vaultList.beVisible()
+                vaultListAdapter.notifyDataSetChanged()
+            }
             return
         }
 
-        binding.vaultSelectorBar.beVisible()
-        val unlocked = VaultSession.get(current.id)
-        if (unlocked == null) {
-            binding.vaultCurrentLabel.text = getString(R.string.vault_header_locked, current.name, current.itemCount)
+        binding.vaultList.beGone()
+        if (items.isEmpty()) {
             binding.vaultGrid.beGone()
             binding.vaultEmptyState.beVisible()
-            binding.vaultEmptyText.text = getString(R.string.vault_locked_hint, current.name)
-            binding.vaultEmptyActionBtn.beVisible()
-            binding.vaultEmptyActionBtn.text = getString(R.string.vault_unlock_action)
-            binding.vaultEmptyActionBtn.setOnClickListener { requestUnlockForVault(current) }
+            binding.vaultEmptyText.text = getString(R.string.vault_empty_items_hint)
+            binding.vaultEmptyActionBtn.beGone()
         } else {
-            binding.vaultCurrentLabel.text = getString(R.string.vault_header_unlocked, current.name, items.size)
-            if (items.isEmpty()) {
-                binding.vaultGrid.beGone()
-                binding.vaultEmptyState.beVisible()
-                binding.vaultEmptyText.text = getString(R.string.vault_empty_items_hint)
-                binding.vaultEmptyActionBtn.beGone()
-            } else {
-                binding.vaultEmptyState.beGone()
-                binding.vaultGrid.beVisible()
+            binding.vaultEmptyState.beGone()
+            binding.vaultGrid.beVisible()
+        }
+    }
+
+    private fun openVault(vault: VaultMeta) {
+        val existing = VaultSession.get(vault.id)
+        if (existing != null) {
+            activeVault = vault
+            loadItemsForVault(vault, existing)
+        } else {
+            VaultMoveHelper.promptUnlockVault(this, vault) { unlocked ->
+                VaultSession.put(unlocked)
+                activeVault = vault
+                loadItemsForVault(vault, unlocked)
             }
         }
     }
@@ -263,20 +402,9 @@ class VaultActivity : SimpleActivity() {
         VaultMoveHelper.showCreateVaultDialog(this) { meta, unlocked ->
             VaultSession.put(unlocked)
             vaults.add(meta)
-            activeVault = meta
-            items.clear()
-            thumbCache.evictAll()
-            mediaAdapter.notifyDataSetChanged()
+            vaultListAdapter.notifyDataSetChanged()
             renderCurrentState()
             toast(getString(R.string.vault_created_toast, meta.name))
-        }
-    }
-
-    private fun requestUnlockForVault(vault: VaultMeta) {
-        VaultMoveHelper.promptUnlockVault(this, vault) { unlocked ->
-            VaultSession.put(unlocked)
-            activeVault = vault
-            loadItemsForVault(vault, unlocked)
         }
     }
 
@@ -288,6 +416,11 @@ class VaultActivity : SimpleActivity() {
                 setBusy(false, "", 0, 0)
                 items.clear()
                 items.addAll(loaded)
+                val idx = vaults.indexOfFirst { it.id == vault.id }
+                if (idx >= 0) {
+                    vaults[idx] = vaults[idx].copy(itemCount = loaded.size)
+                    activeVault = vaults[idx]
+                }
                 exitSelectionMode()
                 mediaAdapter.notifyDataSetChanged()
                 renderCurrentState()
@@ -295,47 +428,29 @@ class VaultActivity : SimpleActivity() {
         }
     }
 
-    private fun showVaultSwitcherDialog() {
-        if (vaults.isEmpty()) {
-            openCreateVaultDialog()
-            return
-        }
-        val labels = vaults.map { v ->
-            val state = if (VaultSession.isUnlocked(v.id)) getString(R.string.vault_state_unlocked) else getString(R.string.vault_state_locked)
-            "${v.name} (${v.itemCount}) · $state"
-        }.toMutableList()
-        labels.add(getString(R.string.vault_create_new_option))
-
+    private fun showVaultCardMenu(vault: VaultMeta) {
+        val actions = arrayOf(
+            getString(R.string.vault_rename),
+            getString(R.string.vault_restore_all),
+            getString(R.string.vault_delete_vault),
+        )
         AlertDialog.Builder(this)
-            .setTitle(R.string.vault_switch)
-            .setItems(labels.toTypedArray()) { _, which ->
-                if (which == vaults.size) {
-                    openCreateVaultDialog()
-                } else {
-                    val chosen = vaults[which]
-                    activeVault = chosen
-                    thumbCache.evictAll()
-                    items.clear()
-                    exitSelectionMode()
-                    mediaAdapter.notifyDataSetChanged()
-                    val existing = VaultSession.get(chosen.id)
-                    if (existing != null) {
-                        loadItemsForVault(chosen, existing)
-                    } else {
-                        renderCurrentState()
-                        requestUnlockForVault(chosen)
-                    }
+            .setTitle(vault.name)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> renameVault(vault)
+                    1 -> restoreAllInVault(vault)
+                    2 -> confirmDeleteVault(vault)
                 }
             }
             .setNegativeButton(org.fossify.commons.R.string.cancel, null)
             .show()
     }
 
-    private fun renameActiveVault() {
-        val current = activeVault ?: return
+    private fun renameVault(vault: VaultMeta) {
         val input = EditText(this).apply {
-            setText(current.name)
-            setSelection(current.name.length)
+            setText(vault.name)
+            setSelection(vault.name.length)
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.vault_rename)
@@ -347,12 +462,13 @@ class VaultActivity : SimpleActivity() {
                     return@setPositiveButton
                 }
                 ensureBackgroundThread {
-                    VaultEngine.renameVault(this, current.id, newName)
+                    VaultEngine.renameVault(this, vault.id, newName)
                     runOnUiThread {
-                        val updated = current.copy(name = newName)
-                        val idx = vaults.indexOfFirst { it.id == current.id }
+                        val updated = vault.copy(name = newName)
+                        val idx = vaults.indexOfFirst { it.id == vault.id }
                         if (idx >= 0) vaults[idx] = updated
-                        activeVault = updated
+                        if (activeVault?.id == vault.id) activeVault = updated
+                        vaultListAdapter.notifyDataSetChanged()
                         renderCurrentState()
                     }
                 }
@@ -361,26 +477,35 @@ class VaultActivity : SimpleActivity() {
             .show()
     }
 
-    private fun restoreAllInActiveVault() {
-        val current = activeVault ?: return
-        val unlocked = VaultSession.get(current.id)
-        if (unlocked == null) {
-            toast(R.string.vault_unlock_first)
-            requestUnlockForVault(current)
-            return
-        }
-        if (items.isEmpty()) {
-            toast(R.string.vault_empty_items_hint)
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.vault_restore_all)
-            .setMessage(getString(R.string.vault_restore_all_confirm, items.size))
-            .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
-                restoreItemList(ArrayList(items), current, unlocked)
+    private fun restoreAllInVault(vault: VaultMeta) {
+        val existing = VaultSession.get(vault.id)
+        val proceed: (UnlockedVaultKey) -> Unit = { key ->
+            ensureBackgroundThread {
+                val allItems = VaultEngine.listItems(this, vault.id, key.secretKey)
+                runOnUiThread {
+                    if (allItems.isEmpty()) {
+                        toast(R.string.vault_empty_items_hint)
+                    } else {
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.vault_restore_all)
+                            .setMessage(getString(R.string.vault_restore_all_confirm, allItems.size))
+                            .setPositiveButton(org.fossify.commons.R.string.yes) { _, _ ->
+                                restoreItemList(allItems, vault, key)
+                            }
+                            .setNegativeButton(org.fossify.commons.R.string.no, null)
+                            .show()
+                    }
+                }
             }
-            .setNegativeButton(org.fossify.commons.R.string.no, null)
-            .show()
+        }
+        if (existing != null) {
+            proceed(existing)
+        } else {
+            VaultMoveHelper.promptUnlockVault(this, vault) { unlocked ->
+                VaultSession.put(unlocked)
+                proceed(unlocked)
+            }
+        }
     }
 
     private fun showStorageDirDialog() {
@@ -416,13 +541,14 @@ class VaultActivity : SimpleActivity() {
                 val moved = VaultEngine.changeStorageDirAndMigrate(this, newPath)
                 runOnUiThread {
                     setBusy(false, "", 0, 0)
+                    activeVault = null
                     thumbCache.evictAll()
                     items.clear()
                     exitSelectionMode()
                     mediaAdapter.notifyDataSetChanged()
                     val finalPath = VaultEngine.vaultsRootDir(this).absolutePath
                     toast(getString(R.string.vault_storage_dir_done, moved, finalPath), Toast.LENGTH_LONG)
-                    reloadVaultList(autoPromptUnlock = false)
+                    reloadVaultList()
                 }
             } catch (t: Throwable) {
                 runOnUiThread {
@@ -436,30 +562,29 @@ class VaultActivity : SimpleActivity() {
         }
     }
 
-    private fun confirmDeleteActiveVault() {
-        val current = activeVault ?: return
+    private fun confirmDeleteVault(vault: VaultMeta) {
         val options = arrayOf(
             getString(R.string.vault_delete_restore_first),
             getString(R.string.vault_delete_destroy_all),
         )
         AlertDialog.Builder(this)
-            .setTitle(getString(R.string.vault_delete_confirm_title, current.name))
+            .setTitle(getString(R.string.vault_delete_confirm_title, vault.name))
             .setItems(options) { _, which ->
                 if (which == 0) {
-                    val unlocked = VaultSession.get(current.id)
+                    val unlocked = VaultSession.get(vault.id)
                     if (unlocked == null) {
-                        VaultMoveHelper.promptUnlockVault(this, current) { key ->
-                            executeDeleteVault(current, restoreFirst = true, key = key)
+                        VaultMoveHelper.promptUnlockVault(this, vault) { key ->
+                            executeDeleteVault(vault, restoreFirst = true, key = key)
                         }
                     } else {
-                        executeDeleteVault(current, restoreFirst = true, key = unlocked)
+                        executeDeleteVault(vault, restoreFirst = true, key = unlocked)
                     }
                 } else {
                     AlertDialog.Builder(this)
                         .setTitle(R.string.vault_delete_destroy_all)
-                        .setMessage(getString(R.string.vault_delete_destroy_warning, current.name))
+                        .setMessage(getString(R.string.vault_delete_destroy_warning, vault.name))
                         .setPositiveButton(org.fossify.commons.R.string.delete) { _, _ ->
-                            executeDeleteVault(current, restoreFirst = false, key = null)
+                            executeDeleteVault(vault, restoreFirst = false, key = null)
                         }
                         .setNegativeButton(org.fossify.commons.R.string.cancel, null)
                         .show()
@@ -476,10 +601,13 @@ class VaultActivity : SimpleActivity() {
                 VaultEngine.deleteVault(this, vault.id, restoreFirst, key?.secretKey)
                 runOnUiThread {
                     setBusy(false, "", 0, 0)
+                    if (activeVault?.id == vault.id) {
+                        activeVault = null
+                        items.clear()
+                    }
                     thumbCache.evictAll()
-                    items.clear()
                     toast(R.string.vault_deleted_toast)
-                    reloadVaultList(autoPromptUnlock = false)
+                    reloadVaultList()
                 }
             } catch (t: Throwable) {
                 runOnUiThread {
@@ -676,11 +804,15 @@ class VaultActivity : SimpleActivity() {
             }
             runOnUiThread {
                 setBusy(false, "", 0, 0)
-                items.removeAll { restoredIds.contains(it.id) }
-                restoredIds.forEach { thumbCache.remove(it) }
-                exitSelectionMode()
-                mediaAdapter.notifyDataSetChanged()
-                renderCurrentState()
+                if (activeVault?.id == vault.id) {
+                    items.removeAll { restoredIds.contains(it.id) }
+                    restoredIds.forEach { thumbCache.remove(it) }
+                    exitSelectionMode()
+                    mediaAdapter.notifyDataSetChanged()
+                    renderCurrentState()
+                } else {
+                    reloadVaultList()
+                }
                 val msg = if (fail == 0) {
                     getString(R.string.vault_restore_batch_done, ok)
                 } else {
@@ -739,6 +871,43 @@ class VaultActivity : SimpleActivity() {
             binding.vaultProgressBar.progress = current
         } else {
             binding.vaultProgressBar.isIndeterminate = true
+        }
+    }
+
+    private inner class VaultListAdapter : RecyclerView.Adapter<VaultListAdapter.Holder>() {
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val b = ItemVaultCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            return Holder(b)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            holder.bind(vaults[position])
+        }
+
+        override fun getItemCount(): Int = vaults.size
+
+        inner class Holder(private val b: ItemVaultCardBinding) : RecyclerView.ViewHolder(b.root) {
+            fun bind(vault: VaultMeta) {
+                val textColor = getProperTextColor()
+                val primaryColor = getProperPrimaryColor()
+                val unlocked = VaultSession.isUnlocked(vault.id)
+
+                b.vaultCardBadge.text = if (unlocked) "🔓" else "🔒"
+                b.vaultCardName.setTextColor(textColor)
+                b.vaultCardName.text = vault.name
+                b.vaultCardSubtitle.setTextColor(if (unlocked) primaryColor else textColor)
+                val stateLabel = getString(if (unlocked) R.string.vault_state_unlocked else R.string.vault_state_locked)
+                b.vaultCardSubtitle.text = getString(R.string.vault_card_subtitle_format, vault.itemCount, stateLabel)
+                b.vaultCardMoreBtn.setTextColor(textColor)
+
+                b.root.setOnClickListener { openVault(vault) }
+                b.vaultCardMoreBtn.setOnClickListener { showVaultCardMenu(vault) }
+                b.root.setOnLongClickListener {
+                    showVaultCardMenu(vault)
+                    true
+                }
+            }
         }
     }
 

@@ -7,13 +7,17 @@
         android:title="@string/vault_create_title"
         app:showAsAction="always" />
     <item
-        android:id="@+id/menu_vault_lock_now"
+        android:id="@+id/menu_vault_gate_lock"
         android:icon="@drawable/ic_lock_custom_vector"
-        android:title="@string/vault_lock_now"
+        android:title="@string/vault_gate_lock_settings"
         app:showAsAction="always" />
     <item
-        android:id="@+id/menu_vault_switch"
-        android:title="@string/vault_switch"
+        android:id="@+id/menu_vault_lock_now"
+        android:title="@string/vault_lock_now"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_vault_storage_dir"
+        android:title="@string/vault_storage_dir_menu"
         app:showAsAction="never" />
     <item
         android:id="@+id/menu_vault_rename"
@@ -22,10 +26,6 @@
     <item
         android:id="@+id/menu_vault_restore_all"
         android:title="@string/vault_restore_all"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/menu_vault_storage_dir"
-        android:title="@string/vault_storage_dir_menu"
         app:showAsAction="never" />
     <item
         android:id="@+id/menu_vault_delete"
