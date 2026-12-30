@@ -183,6 +183,8 @@ class DirectoryAdapter(
 
             findItem(R.id.cab_lock).isVisible = selectedPaths.any { !config.isFolderProtected(it) }
             findItem(R.id.cab_unlock).isVisible = selectedPaths.any { config.isFolderProtected(it) }
+            findItem(R.id.cab_move_to_private).isVisible =
+                (!isRPlus() || isExternalStorageManager()) && selectedPaths.any { it != FAVORITES && it != RECYCLE_BIN }
 
             findItem(R.id.cab_empty_recycle_bin).isVisible = isOneItemSelected && selectedPaths.first() == RECYCLE_BIN
             findItem(R.id.cab_empty_disable_recycle_bin).isVisible = isOneItemSelected && selectedPaths.first() == RECYCLE_BIN
@@ -211,6 +213,7 @@ class DirectoryAdapter(
             R.id.cab_empty_disable_recycle_bin -> emptyAndDisableRecycleBin()
             R.id.cab_hide -> toggleFoldersVisibility(true)
             R.id.cab_unhide -> toggleFoldersVisibility(false)
+            R.id.cab_move_to_private -> moveSelectedFoldersToPrivate()
             R.id.cab_exclude -> tryExcludeFolder()
             R.id.cab_lock -> tryLockFolder()
             R.id.cab_unlock -> unlockFolder()
@@ -473,6 +476,28 @@ class DirectoryAdapter(
                     finishActMode()
                     listener?.updateDirectories(newDirs)
                 }
+            }
+        }
+    }
+
+    private fun moveSelectedFoldersToPrivate() {
+        val selectedPaths = getSelectedPaths()
+            .filter { it != PATH && it != RECYCLE_BIN && it != FAVORITES }
+        if (selectedPaths.isEmpty()) {
+            finishActMode()
+            return
+        }
+        selectedPaths.forEach { path ->
+            config.addPrivateFolder(path)
+        }
+        ensureBackgroundThread {
+            selectedPaths.forEach { path ->
+                activity.addNoMedia(path) {}
+            }
+            activity.runOnUiThread {
+                activity.toast(R.string.private_folder_added_toast)
+                finishActMode()
+                listener?.refreshItems()
             }
         }
     }

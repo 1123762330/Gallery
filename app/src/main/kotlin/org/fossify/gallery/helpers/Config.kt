@@ -615,6 +615,51 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getInt(ENCRYPTED_FILES_PROTECTION_TYPE, PROTECTION_PATTERN)
         set(type) = prefs.edit().putInt(ENCRYPTED_FILES_PROTECTION_TYPE, type).apply()
 
+    var privateFolders: MutableSet<String>
+        get() = prefs.getStringSet(PRIVATE_FOLDERS, HashSet())?.toMutableSet() ?: HashSet()
+        set(folders) = prefs.edit().remove(PRIVATE_FOLDERS)
+            .putStringSet(PRIVATE_FOLDERS, folders.map { it.trimEnd('/') }.filter { it.isNotEmpty() }.toHashSet())
+            .apply()
+
+    fun addPrivateFolder(path: String) {
+        val normalized = path.trimEnd('/')
+        if (normalized.isEmpty()) return
+        val current = privateFolders
+        current.add(normalized)
+        privateFolders = current
+    }
+
+    fun removePrivateFolder(path: String) {
+        val normalized = path.trimEnd('/')
+        val current = privateFolders
+        current.removeAll { it.trimEnd('/').equals(normalized, ignoreCase = true) }
+        privateFolders = current
+    }
+
+    fun isPrivateFolder(path: String): Boolean {
+        val normalized = path.trimEnd('/')
+        if (normalized.isEmpty()) return false
+        return privateFolders.any { p ->
+            val clean = p.trimEnd('/')
+            clean.isNotEmpty() && (
+                normalized.equals(clean, ignoreCase = true) ||
+                    normalized.startsWith("$clean/", ignoreCase = true)
+                )
+        }
+    }
+
+    var isPrivateFoldersPasswordProtectionOn: Boolean
+        get() = prefs.getBoolean(PRIVATE_FOLDERS_PASSWORD_PROTECTION, false)
+        set(enabled) = prefs.edit().putBoolean(PRIVATE_FOLDERS_PASSWORD_PROTECTION, enabled).apply()
+
+    var privateFoldersPasswordHash: String
+        get() = prefs.getString(PRIVATE_FOLDERS_PASSWORD_HASH, "")!!
+        set(hash) = prefs.edit().putString(PRIVATE_FOLDERS_PASSWORD_HASH, hash).apply()
+
+    var privateFoldersProtectionType: Int
+        get() = prefs.getInt(PRIVATE_FOLDERS_PROTECTION_TYPE, PROTECTION_PATTERN)
+        set(type) = prefs.edit().putInt(PRIVATE_FOLDERS_PROTECTION_TYPE, type).apply()
+
     var customParentGroupFolders: MutableSet<String>
         get() = prefs.getStringSet(CUSTOM_PARENT_GROUP_FOLDERS, HashSet())?.toMutableSet() ?: HashSet()
         set(folders) = prefs.edit().remove(CUSTOM_PARENT_GROUP_FOLDERS)

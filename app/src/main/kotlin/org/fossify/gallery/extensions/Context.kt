@@ -262,8 +262,11 @@ fun Context.getDirsToShow(
     allDirs: ArrayList<Directory>,
     currentPathPrefix: String
 ): ArrayList<Directory> {
+    val visibleDirs = ArrayList(dirs.filter { !config.isPrivateFolder(it.path) })
+    val visibleAllDirs = ArrayList(allDirs.filter { !config.isPrivateFolder(it.path) })
+
     if (currentPathPrefix.isNotEmpty() && config.isCustomParentGroupFolder(currentPathPrefix)) {
-        val matched = allDirs
+        val matched = visibleAllDirs
             .filter { dir ->
                 !dir.areFavorites() && !dir.isRecycleBin() &&
                     config.findCustomParentGroupMatch(dir.path)?.equals(currentPathPrefix.trimEnd('/'), ignoreCase = true) == true
@@ -281,7 +284,7 @@ fun Context.getDirsToShow(
     if (currentPathPrefix.isEmpty() && customParents.isNotEmpty()) {
         val groupedByCustomParent = LinkedHashMap<String, ArrayList<Directory>>()
         val remaining = ArrayList<Directory>()
-        for (dir in dirs) {
+        for (dir in visibleDirs) {
             val matchedParent = if (dir.areFavorites() || dir.isRecycleBin()) {
                 null
             } else {
@@ -294,8 +297,8 @@ fun Context.getDirsToShow(
             }
         }
 
-        val baseDirs = buildDefaultDirsToShow(remaining, allDirs, currentPathPrefix)
-        var nextId = max(10000L, (dirs.maxOfOrNull { it.id ?: 0L } ?: 0L) + 100L)
+        val baseDirs = buildDefaultDirsToShow(remaining, visibleAllDirs, currentPathPrefix)
+        var nextId = max(10000L, (visibleDirs.maxOfOrNull { it.id ?: 0L } ?: 0L) + 100L)
         val isSortingAscending = config.directorySorting.isSortingAscending()
 
         groupedByCustomParent.forEach { (parentPath, children) ->
@@ -336,7 +339,7 @@ fun Context.getDirsToShow(
         return getSortedDirectories(baseDirs)
     }
 
-    return buildDefaultDirsToShow(dirs, allDirs, currentPathPrefix)
+    return buildDefaultDirsToShow(visibleDirs, visibleAllDirs, currentPathPrefix)
 }
 
 private fun Context.buildDefaultDirsToShow(

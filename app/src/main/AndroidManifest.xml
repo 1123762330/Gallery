@@ -212,6 +212,13 @@
             android:parentActivityName=".activities.MainActivity" />
 
         <activity
+            android:name=".activities.PrivateFoldersActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:label="@string/private_folders_title"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <activity
             android:name=".activities.PhotoActivity"
             android:configChanges="orientation|keyboardHidden|screenSize"
             android:exported="true">

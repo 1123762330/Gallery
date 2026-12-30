@@ -736,7 +736,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (isRPlus() && !isExternalStorageManager()) {
             GrantAllFilesDialog(this)
         } else {
-            startActivity(Intent(this, HiddenFoldersActivity::class.java))
+            startActivity(Intent(this, PrivateFoldersActivity::class.java))
         }
     }
 
