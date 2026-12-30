@@ -460,6 +460,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
 
         binding.mainMenu.requireToolbar().menu.apply {
+            findItem(R.id.toggle_group_subfolders)?.isChecked = config.groupDirectSubfolders
             findItem(R.id.temporarily_show_hidden).isVisible = !config.shouldShowHidden
             findItem(R.id.stop_showing_hidden).isVisible =
                 (!isRPlus() || isExternalStorageManager()) && config.temporarilyShowHidden
@@ -500,6 +501,10 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.open_camera -> launchCamera()
                 R.id.show_all -> showAllMedia()
                 R.id.change_view_type -> changeViewType()
+                R.id.toggle_group_subfolders -> toggleGroupDirectSubfolders()
+                R.id.open_private_folders -> openPrivateFolders()
+                R.id.open_encrypted_files -> startActivity(Intent(this, EncryptedFilesActivity::class.java))
+                R.id.open_similar_photos -> startActivity(Intent(this, SimilarPhotosActivity::class.java))
                 R.id.temporarily_show_hidden -> tryToggleTemporarilyShowHidden()
                 R.id.stop_showing_hidden -> tryToggleTemporarilyShowHidden()
                 R.id.temporarily_show_excluded -> tryToggleTemporarilyShowExcluded()
@@ -693,6 +698,26 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             setupLayoutManager()
             binding.directoriesGrid.adapter = null
             setupAdapter(getRecyclerAdapter()?.dirs ?: mDirs)
+        }
+    }
+
+    private fun toggleGroupDirectSubfolders() {
+        config.groupDirectSubfolders = !config.groupDirectSubfolders
+        mCurrentPathPrefix = ""
+        mOpenedSubfolders.clear()
+        mOpenedSubfolders.add("")
+        refreshMenuItems()
+        binding.directoriesGrid.adapter = null
+        setupAdapter(mDirs)
+    }
+
+    private fun openPrivateFolders() {
+        if (isRPlus() && !isExternalStorageManager()) {
+            GrantAllFilesDialog(this)
+        } else {
+            handleHiddenFolderPasswordProtection {
+                startActivity(Intent(this, HiddenFoldersActivity::class.java))
+            }
         }
     }
 

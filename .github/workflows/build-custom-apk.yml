@@ -1,0 +1,70 @@
+name: Build Custom Fossify Gallery APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      abi_splits:
+        description: "Build per-ABI split APKs (arm64-v8a ~17 MB + universal ~37 MB)"
+        type: boolean
+        default: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing keystore
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/release.jks"
+            echo "SIGNING_STORE_FILE=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNING_STORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "${{ runner.temp }}/custom-release.jks" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias customkey \
+              -storepass custompass \
+              -keypass custompass \
+              -dname "CN=FossifyCustom, O=Personal, C=CN"
+            echo "SIGNING_STORE_FILE=${{ runner.temp }}/custom-release.jks" >> "$GITHUB_ENV"
+            echo "SIGNING_STORE_PASSWORD=custompass" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_ALIAS=customkey" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_PASSWORD=custompass" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Foss Release APK
+        run: |
+          chmod +x gradlew
+          SPLIT_FLAG="${{ inputs.abi_splits }}"
+          if [ -z "$SPLIT_FLAG" ]; then
+            SPLIT_FLAG="true"
+          fi
+          ./gradlew :app:assembleFossRelease -PABI_SPLITS="$SPLIT_FLAG" --no-daemon
+
+      - name: List built APKs
+        run: ls -lh app/build/outputs/apk/foss/release/*.apk
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fossify-gallery-custom-apk
+          path: app/build/outputs/apk/foss/release/*.apk
+          retention-days: 14

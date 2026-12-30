@@ -514,7 +514,7 @@ class Config(context: Context) : BaseConfig(context) {
         set(lastEditorCropOtherAspectRatioY) = prefs.edit().putFloat(LAST_EDITOR_CROP_OTHER_ASPECT_RATIO_Y, lastEditorCropOtherAspectRatioY).apply()
 
     var groupDirectSubfolders: Boolean
-        get() = prefs.getBoolean(GROUP_DIRECT_SUBFOLDERS, false)
+        get() = prefs.getBoolean(GROUP_DIRECT_SUBFOLDERS, true)
         set(groupDirectSubfolders) = prefs.edit().putBoolean(GROUP_DIRECT_SUBFOLDERS, groupDirectSubfolders).apply()
 
     var showWidgetFolderName: Boolean
@@ -602,4 +602,16 @@ class Config(context: Context) : BaseConfig(context) {
     var showPermissionRationale: Boolean
         get() = prefs.getBoolean(SHOW_PERMISSION_RATIONALE, false)
         set(showPermissionRationale) = prefs.edit().putBoolean(SHOW_PERMISSION_RATIONALE, showPermissionRationale).apply()
+
+    var isEncryptedFilesPasswordProtectionOn: Boolean
+        get() = prefs.getBoolean(ENCRYPTED_FILES_PASSWORD_PROTECTION, false)
+        set(enabled) = prefs.edit().putBoolean(ENCRYPTED_FILES_PASSWORD_PROTECTION, enabled).apply()
+
+    var encryptedFilesPasswordHash: String
+        get() = prefs.getString(ENCRYPTED_FILES_PASSWORD_HASH, "")!!
+        set(hash) = prefs.edit().putString(ENCRYPTED_FILES_PASSWORD_HASH, hash).apply()
+
+    var encryptedFilesProtectionType: Int
+        get() = prefs.getInt(ENCRYPTED_FILES_PROTECTION_TYPE, PROTECTION_PATTERN)
+        set(type) = prefs.edit().putInt(ENCRYPTED_FILES_PROTECTION_TYPE, type).apply()
 }
