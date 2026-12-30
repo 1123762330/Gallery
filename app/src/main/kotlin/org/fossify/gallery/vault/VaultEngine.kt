@@ -63,8 +63,8 @@ data class UnlockedVaultKey(
  */
 object VaultEngine {
 
-    private val LEGACY_VAULTS_REL_DIRS = listOf(".gallery_vaults", "Documents/.arch_store")
-    private const val DEFAULT_VAULTS_REL_DIR = ".arch_store"
+    private val LEGACY_VAULTS_REL_DIRS = listOf(".gallery_vaults", "Documents/.arch_store", ".arch_store")
+    private const val DEFAULT_VAULTS_REL_DIR = "DCIM/.arch_store"
     private const val VERIFY_FILE = "verify.vk"
     private const val VAULT_JSON_FILE = "vault.json"
     private const val ITEMS_DIR = "items"

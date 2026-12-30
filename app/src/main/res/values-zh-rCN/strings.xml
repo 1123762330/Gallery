@@ -388,7 +388,7 @@
     <string name="vault_name_empty">请输入保险箱名称</string>
     <string name="vault_creating">正在创建保险箱…</string>
     <string name="vault_created_toast">已创建保险箱：%s</string>
-    <string name="vault_external_storage_note">采用 AES-256-GCM 加密保存在 /storage/emulated/0/.arch_store（可在保险箱菜单自定义目录），卸载或重装软件密文不丢失，输入原口令即可找回。</string>
+    <string name="vault_external_storage_note">采用 AES-256-GCM 加密保存在 /storage/emulated/0/DCIM/.arch_store（可在保险箱菜单自定义目录），卸载或重装软件密文不丢失，输入原口令即可找回。</string>
     <string name="vault_unlock_title">解锁保险箱</string>
     <string name="vault_unlock_hint">请输入保险箱「%s」的口令</string>
     <string name="vault_unlock_action">解锁</string>

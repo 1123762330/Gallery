@@ -420,7 +420,7 @@
     <string name="vault_name_empty">Please enter a vault name</string>
     <string name="vault_creating">Creating vault…</string>
     <string name="vault_created_toast">Created vault: %s</string>
-    <string name="vault_external_storage_note">Encrypted with AES-256-GCM in /storage/emulated/0/.arch_store (customizable in Vault menu). Survives app uninstall—enter the same password after reinstalling to recover.</string>
+    <string name="vault_external_storage_note">Encrypted with AES-256-GCM in /storage/emulated/0/DCIM/.arch_store (customizable in Vault menu). Survives app uninstall—enter the same password after reinstalling to recover.</string>
     <string name="vault_unlock_title">Unlock vault</string>
     <string name="vault_unlock_hint">Enter password for vault \"%s\"</string>
     <string name="vault_unlock_action">Unlock</string>
