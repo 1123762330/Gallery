@@ -7,10 +7,12 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Icon
 import android.text.TextUtils
 import android.text.format.Formatter
+import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import kotlin.math.abs
 import android.widget.ImageView
 import android.widget.RelativeLayout
 import androidx.appcompat.content.res.AppCompatResources
@@ -243,15 +245,17 @@ class DirectoryAdapter(
     override fun onActionModeCreated() {}
 
     override fun onActionModeDestroyed() {
-        if (isDragAndDropping) {
+        val wasDragging = isDragAndDropping
+        isDragAndDropping = false
+        swipeRefreshLayout?.isEnabled = activity.config.enablePullToRefresh
+        if (wasDragging) {
+            setupDragListener(true)
             notifyDataSetChanged()
 
             val reorderedFoldersList = dirs.map { it.path }
             config.customFoldersOrder = TextUtils.join("|||", reorderedFoldersList)
             config.directorySorting = SORT_BY_CUSTOM
         }
-
-        isDragAndDropping = false
     }
 
     override fun onViewRecycled(holder: ViewHolder) {
@@ -602,6 +606,8 @@ class DirectoryAdapter(
 
     private fun changeOrder() {
         isDragAndDropping = true
+        swipeRefreshLayout?.isEnabled = false
+        setupDragListener(false)
         notifyDataSetChanged()
         actMode?.invalidate()
 
@@ -1004,12 +1010,52 @@ class DirectoryAdapter(
 
             if (isDragAndDropping) {
                 dirDragHandle.applyColorFilter(textColor)
-                dirDragHandle.setOnTouchListener { v, event ->
-                    if (event.action == MotionEvent.ACTION_DOWN) {
+                val immediateDragListener = View.OnTouchListener { v, event ->
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
                         startReorderDragListener?.requestDrag(holder)
+                        true
+                    } else {
+                        false
                     }
-                    false
                 }
+                dirDragHandle.setOnTouchListener(immediateDragListener)
+                dirDragHandleWrapper?.setOnTouchListener(immediateDragListener)
+
+                val dragSlopPx = (6f * activity.resources.displayMetrics.density)
+                var downX = 0f
+                var downY = 0f
+                var dragStarted = false
+                view.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            downX = event.x
+                            downY = event.y
+                            dragStarted = false
+                            false
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            if (!dragStarted && (abs(event.x - downX) > dragSlopPx || abs(event.y - downY) > dragSlopPx)) {
+                                dragStarted = true
+                                v.parent?.requestDisallowInterceptTouchEvent(true)
+                                startReorderDragListener?.requestDrag(holder)
+                                true
+                            } else {
+                                dragStarted
+                            }
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            val consumed = dragStarted
+                            dragStarted = false
+                            consumed
+                        }
+                        else -> false
+                    }
+                }
+            } else {
+                dirDragHandle.setOnTouchListener(null)
+                dirDragHandleWrapper?.setOnTouchListener(null)
+                view.setOnTouchListener(null)
             }
         }
     }
@@ -1030,10 +1076,21 @@ class DirectoryAdapter(
 
     override fun onRowSelected(myViewHolder: ViewHolder?) {
         swipeRefreshLayout?.isEnabled = false
+        myViewHolder?.itemView?.apply {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            animate().scaleX(1.04f).scaleY(1.04f).alpha(0.88f).setDuration(120).start()
+            elevation = 16f
+        }
     }
 
     override fun onRowClear(myViewHolder: ViewHolder?) {
-        swipeRefreshLayout?.isEnabled = activity.config.enablePullToRefresh
+        if (!isDragAndDropping) {
+            swipeRefreshLayout?.isEnabled = activity.config.enablePullToRefresh
+        }
+        myViewHolder?.itemView?.apply {
+            animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(120).start()
+            elevation = 0f
+        }
     }
 
     override fun onChange(position: Int) = dirs.getOrNull(position)?.getBubbleText(directorySorting, activity, dateFormat, timeFormat) ?: ""
