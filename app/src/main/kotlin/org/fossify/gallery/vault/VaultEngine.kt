@@ -63,8 +63,8 @@ data class UnlockedVaultKey(
  */
 object VaultEngine {
 
-    private const val LEGACY_VAULTS_ROOT_DIR = ".gallery_vaults"
-    private const val DEFAULT_VAULTS_REL_DIR = "Documents/.arch_store"
+    private val LEGACY_VAULTS_REL_DIRS = listOf(".gallery_vaults", "Documents/.arch_store")
+    private const val DEFAULT_VAULTS_REL_DIR = ".arch_store"
     private const val VERIFY_FILE = "verify.vk"
     private const val VAULT_JSON_FILE = "vault.json"
     private const val ITEMS_DIR = "items"
@@ -98,28 +98,30 @@ object VaultEngine {
 
     private fun migrateLegacyVaultsIfNeeded(context: Context) {
         if (context.config.vaultStorageDir.isNotBlank()) return
-        val legacyRoot = File(context.internalStoragePath, LEGACY_VAULTS_ROOT_DIR)
-        if (!legacyRoot.exists() || !legacyRoot.isDirectory) return
-        val legacyVaults = legacyRoot.listFiles()?.filter { it.isDirectory && File(it, VERIFY_FILE).isFile }.orEmpty()
-        if (legacyVaults.isEmpty()) return
-
         val targetRoot = defaultVaultsRootDir(context)
-        if (!targetRoot.exists() && !targetRoot.mkdirs()) return
-        ensureNoMedia(targetRoot)
+        for (legacyRel in LEGACY_VAULTS_REL_DIRS) {
+            val legacyRoot = File(context.internalStoragePath, legacyRel)
+            if (!legacyRoot.exists() || !legacyRoot.isDirectory) continue
+            val legacyVaults = legacyRoot.listFiles()?.filter { it.isDirectory && File(it, VERIFY_FILE).isFile }.orEmpty()
+            if (legacyVaults.isEmpty()) continue
 
-        for (src in legacyVaults) {
-            val dest = File(targetRoot, src.name)
-            if (!dest.exists()) {
-                if (!src.renameTo(dest)) {
-                    if (src.copyRecursively(dest, overwrite = false)) {
-                        src.deleteRecursively()
+            if (!targetRoot.exists() && !targetRoot.mkdirs()) return
+            ensureNoMedia(targetRoot)
+
+            for (src in legacyVaults) {
+                val dest = File(targetRoot, src.name)
+                if (!dest.exists()) {
+                    if (!src.renameTo(dest)) {
+                        if (src.copyRecursively(dest, overwrite = false)) {
+                            src.deleteRecursively()
+                        }
                     }
                 }
             }
-        }
-        val leftovers = legacyRoot.listFiles()?.filter { it.name != ".nomedia" }.orEmpty()
-        if (leftovers.isEmpty()) {
-            legacyRoot.deleteRecursively()
+            val leftovers = legacyRoot.listFiles()?.filter { it.name != ".nomedia" }.orEmpty()
+            if (leftovers.isEmpty()) {
+                legacyRoot.deleteRecursively()
+            }
         }
     }
 
