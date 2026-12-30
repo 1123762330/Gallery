@@ -107,12 +107,17 @@ class CustomParentGroupsActivity : SimpleActivity() {
         val validDirs = dirs.filter { !it.areFavorites() && !it.isRecycleBin() && !config.isPrivateFolder(it.path) }
         for (dir in validDirs) {
             val cleanDirPath = dir.path.trimEnd('/')
+            val effectiveSize = if (dir.size > 0L) {
+                dir.size
+            } else {
+                File(cleanDirPath).listFiles()?.sumOf { if (it.isFile && !it.name.startsWith('.')) it.length() else 0L } ?: 0L
+            }
             var cursor = File(cleanDirPath).parentFile
             while (cursor != null) {
                 val p = cursor.absolutePath.trimEnd('/')
                 if (stopRoots.contains(p.lowercase(Locale.ROOT))) break
                 childrenByParent.getOrPut(p) { LinkedHashSet() }.add(dir.name)
-                sizeByParent[p] = (sizeByParent[p] ?: 0L) + dir.size
+                sizeByParent[p] = (sizeByParent[p] ?: 0L) + effectiveSize
                 cursor = cursor.parentFile
             }
         }

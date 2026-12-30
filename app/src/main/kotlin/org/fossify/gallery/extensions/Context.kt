@@ -1361,7 +1361,7 @@ fun Context.createDirectoryFromMedia(
         max(firstItem.taken, lastItem.taken)
     }
 
-    val size = if (getProperFileSize) curMedia.sumByLong { it.size } else 0L
+    val size = curMedia.sumByLong { it.size }
     val mediaTypes = curMedia.getDirMediaTypes()
     val count = curMedia.size
     val sortValue = getDirectorySortingValue(curMedia, path, dirName, size, count)
@@ -1434,7 +1434,7 @@ fun Context.updateDirectoryPath(path: String) {
             || grouping and GROUP_BY_LAST_MODIFIED_DAILY != 0
             || grouping and GROUP_BY_LAST_MODIFIED_MONTHLY != 0
 
-    val getProperFileSize = config.directorySorting and SORT_BY_SIZE != 0
+    val getProperFileSize = true
 
     val lastModifieds = if (getProperLastModified) {
         mediaFetcher.getFolderLastModifieds(path)
