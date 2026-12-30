@@ -304,6 +304,8 @@
     <string name="custom_parent_groups_title">Custom parent groups</string>
     <string name="custom_parent_groups_placeholder">Tap + to pick any parent folder. All sub-albums under it will be grouped into one card named after that folder and shown flat when opened.</string>
     <string name="private_folders_title">Private folders</string>
+    <string name="private_setup_lock_title">Set up private folders lock</string>
+    <string name="private_setup_lock_msg">To protect private folders, please set up a lock (Pattern, PIN, or Fingerprint) before entering.</string>
     <string name="encrypted_files_title">File archive</string>
     <string name="encrypt_file_action">Add to file archive</string>
     <string name="encrypted_refresh">Refresh</string>

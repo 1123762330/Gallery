@@ -2,11 +2,18 @@ package org.fossify.gallery.activities
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.appcompat.app.AlertDialog
+import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.FilePickerDialog
+import org.fossify.commons.dialogs.SecurityDialog
+import org.fossify.commons.extensions.beGone
+import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
 import org.fossify.commons.extensions.getProperTextColor
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
+import org.fossify.commons.helpers.PROTECTION_FINGERPRINT
+import org.fossify.commons.helpers.SHOW_ALL_TABS
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.interfaces.RefreshRecyclerViewListener
 import org.fossify.gallery.R
@@ -21,11 +28,13 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
 
     private val binding by viewBinding(ActivityManageFoldersBinding::inflate)
     private var enabledTempShowHiddenHere = false
+    private var isUnlocked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
-        updateFolders()
+        binding.manageFoldersToolbar.menu.clear()
+        binding.manageFoldersToolbar.inflateMenu(R.menu.menu_hidden_folders)
         setupOptionsMenu()
         binding.manageFoldersToolbar.title = getString(R.string.private_folders_title)
 
@@ -34,6 +43,13 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
             padBottomSystem = listOf(binding.manageFoldersList)
         )
         setupMaterialScrollListener(binding.manageFoldersList, binding.manageFoldersAppbar)
+
+        binding.manageFoldersHolder.beGone()
+        if (config.isHiddenPasswordProtectionOn) {
+            promptGateUnlock()
+        } else {
+            promptInitialLockSetup()
+        }
     }
 
     override fun onResume() {
@@ -49,7 +65,76 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
         super.onDestroy()
     }
 
+    private fun promptInitialLockSetup() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.private_setup_lock_title)
+            .setMessage(R.string.private_setup_lock_msg)
+            .setCancelable(false)
+            .setPositiveButton(R.string.encrypted_setup_lock_now) { _, _ ->
+                SecurityDialog(this, "", SHOW_ALL_TABS) { hash, type, success ->
+                    if (success) {
+                        config.isHiddenPasswordProtectionOn = true
+                        config.hiddenPasswordHash = hash
+                        config.hiddenProtectionType = type
+                        isUnlocked = true
+                        binding.manageFoldersHolder.beVisible()
+                        updateFolders()
+                    } else {
+                        finish()
+                    }
+                }
+            }
+            .setNegativeButton(org.fossify.commons.R.string.cancel) { _, _ ->
+                finish()
+            }
+            .show()
+    }
+
+    private fun promptGateUnlock() {
+        SecurityDialog(
+            this,
+            config.hiddenPasswordHash,
+            config.hiddenProtectionType,
+        ) { _, _, success ->
+            if (success) {
+                isUnlocked = true
+                binding.manageFoldersHolder.beVisible()
+                updateFolders()
+            } else {
+                finish()
+            }
+        }
+    }
+
+    private fun changePrivateLock() {
+        if (!config.isHiddenPasswordProtectionOn) {
+            promptInitialLockSetup()
+            return
+        }
+        SecurityDialog(
+            this,
+            config.hiddenPasswordHash,
+            config.hiddenProtectionType,
+        ) { _, _, verified ->
+            if (!verified) return@SecurityDialog
+            SecurityDialog(this, "", SHOW_ALL_TABS) { newHash, newType, setSuccess ->
+                if (setSuccess) {
+                    config.isHiddenPasswordProtectionOn = true
+                    config.hiddenPasswordHash = newHash
+                    config.hiddenProtectionType = newType
+                    val confirmMsg = if (newType == PROTECTION_FINGERPRINT) {
+                        org.fossify.commons.R.string.fingerprint_setup_successfully
+                    } else {
+                        org.fossify.commons.R.string.protection_setup_successfully
+                    }
+                    ConfirmationDialog(this, "", confirmMsg, org.fossify.commons.R.string.ok, 0) {}
+                }
+            }
+        }
+    }
+
     private fun updateFolders() {
+        if (!isUnlocked) return
         getNoMediaFolders {
             runOnUiThread {
                 binding.manageFoldersPlaceholder.apply {
@@ -78,6 +163,7 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
         binding.manageFoldersToolbar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 R.id.add_folder -> addFolder()
+                R.id.private_lock_settings -> changePrivateLock()
                 else -> return@setOnMenuItemClickListener false
             }
             return@setOnMenuItemClickListener true
@@ -89,6 +175,7 @@ class HiddenFoldersActivity : SimpleActivity(), RefreshRecyclerViewListener {
     }
 
     private fun addFolder() {
+        if (!isUnlocked) return
         FilePickerDialog(this, config.lastFilepickerPath, false, config.shouldShowHidden, false, true) {
             config.lastFilepickerPath = it
             ensureBackgroundThread {

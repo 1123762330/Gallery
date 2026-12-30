@@ -721,9 +721,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         if (isRPlus() && !isExternalStorageManager()) {
             GrantAllFilesDialog(this)
         } else {
-            handleHiddenFolderPasswordProtection {
-                startActivity(Intent(this, HiddenFoldersActivity::class.java))
-            }
+            startActivity(Intent(this, HiddenFoldersActivity::class.java))
         }
     }
 
