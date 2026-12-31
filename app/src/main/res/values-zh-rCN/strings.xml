@@ -413,7 +413,12 @@
     <string name="vault_restore_all_confirm">确定将箱内全部 %d 个文件解密恢复回各自原相册目录吗？</string>
     <string name="vault_restore_single_done">已恢复回原目录：%s</string>
     <string name="vault_restore_batch_done">已恢复 %d 个文件回原相册目录</string>
+    <string name="vault_restore_and_cleaned_done">已恢复 %d 个文件并自动清除空保险箱</string>
     <string name="vault_restore_batch_partial">恢复成功 %1$d 个，失败 %2$d 个（%3$s）</string>
+    <string name="video_toggle_landscape">切换横竖屏</string>
+    <string name="video_screen_lock">锁定播放屏幕</string>
+    <string name="video_screen_unlock">解锁播放屏幕</string>
+    <string name="video_screen_locked_toast">屏幕已锁定，点击解锁图标即可解除</string>
     <string name="vault_delete_confirm_title">删除保险箱「%s」</string>
     <string name="vault_delete_restore_first">先全部恢复回原相册，再删除保险箱</string>
     <string name="vault_delete_destroy_all">彻底粉碎保险箱及箱内全部密文</string>

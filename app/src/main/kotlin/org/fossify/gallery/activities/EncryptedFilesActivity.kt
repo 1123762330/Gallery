@@ -580,6 +580,7 @@ class EncryptedFilesActivity : SimpleActivity() {
                     MediaScannerConnection.scanFile(applicationContext, arrayOf(restored.absolutePath), null, null)
                     if (shredAfter) {
                         FastFileShredder.shredFile(file, applicationContext)
+                        deleteEmptyEncryptedDir(file.parentFile)
                     }
                     runOnUiThread {
                         setBusy(false, "", 0, 0)
@@ -636,6 +637,9 @@ class EncryptedFilesActivity : SimpleActivity() {
                         setBusy(true, getString(R.string.encrypted_batch_progress, idx + 1, targets.size), idx + 1, targets.size)
                     }
                 }
+                if (shredAfter) {
+                    targets.mapNotNull { it.parentFile }.distinct().forEach { deleteEmptyEncryptedDir(it) }
+                }
                 if (restoredPaths.isNotEmpty()) {
                     MediaScannerConnection.scanFile(applicationContext, restoredPaths.toTypedArray(), null, null)
                 }
@@ -650,6 +654,15 @@ class EncryptedFilesActivity : SimpleActivity() {
                     refreshAllData()
                 }
             }
+        }
+    }
+
+    private fun deleteEmptyEncryptedDir(dir: File?) {
+        if (dir == null || !dir.exists() || !dir.isDirectory) return
+        if (!dir.name.equals(MyFileEncryptCodec.ENCRYPTED_SUBDIR_NAME, ignoreCase = true)) return
+        val remaining = dir.listFiles()?.filter { it.name != ".nomedia" }.orEmpty()
+        if (remaining.isEmpty()) {
+            dir.deleteRecursively()
         }
     }
 

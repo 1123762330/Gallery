@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
+import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 import android.content.res.Configuration
 import android.graphics.Color
@@ -110,7 +111,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private var mWasVideoStarted = false
     private var mIsDragged = false
     private var mIsOrientationLocked = false
+    private var mIsScreenLocked = false
     private var mHasAudio = true
+    private val mUnlockHideHandler = Handler()
     private var mScreenWidth = 0
     private var mCurrTime = 0L
     private var mDuration = 0L
@@ -198,7 +201,17 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.bottomVideoTimeHolder.videoSeekbar.progress = 0
             mTimerHandler.removeCallbacksAndMessages(null)
             mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
+            mUnlockHideHandler.removeCallbacksAndMessages(null)
         }
+    }
+
+    override fun onBackPressedCompat(): Boolean {
+        if (mIsScreenLocked) {
+            revealUnlockButtonTemporarily()
+            toast(R.string.video_screen_locked_toast)
+            return true
+        }
+        return false
     }
 
     private fun setupOptionsMenu() {
@@ -285,6 +298,18 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         binding.bottomVideoTimeHolder.videoToggleMute.setOnClickListener {
             config.muteVideos = !config.muteVideos
             updatePlayerMuteState(showToast = true)
+        }
+        binding.bottomVideoTimeHolder.videoToggleOrientation.setOnClickListener {
+            toggleLandscapePortrait()
+        }
+        binding.bottomVideoTimeHolder.videoToggleLock.setOnClickListener {
+            setScreenLocked(true)
+        }
+        binding.videoLockOverlay.setOnClickListener {
+            revealUnlockButtonTemporarily()
+        }
+        binding.videoUnlockBtn.setOnClickListener {
+            setScreenLocked(false)
         }
 
         binding.videoSurfaceFrame.setOnClickListener { toggleFullscreen() }
@@ -465,6 +490,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         if (!mWasVideoStarted) {
             binding.bottomVideoTimeHolder.videoTogglePlayPause.beVisible()
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.beVisible()
+            binding.bottomVideoTimeHolder.videoToggleLock.beVisible()
+            binding.bottomVideoTimeHolder.videoToggleOrientation.beVisible()
             binding.bottomVideoTimeHolder.videoToggleMute.beVisible()
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.text =
                 "${DecimalFormat("#.##").format(config.playbackSpeed)}x"
@@ -638,7 +665,47 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         requestedOrientation = orientation
     }
 
+    private fun toggleLandscapePortrait() {
+        val isCurrentlyLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isCurrentlyLandscape) {
+            toggleOrientation(SCREEN_ORIENTATION_PORTRAIT)
+        } else {
+            toggleOrientation(SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
+        }
+    }
+
+    private fun setScreenLocked(locked: Boolean) {
+        mIsScreenLocked = locked
+        mUnlockHideHandler.removeCallbacksAndMessages(null)
+        if (locked) {
+            fullscreenToggled(true)
+            binding.videoLockOverlay.beVisible()
+            revealUnlockButtonTemporarily()
+            toast(R.string.video_screen_locked_toast)
+        } else {
+            binding.videoLockOverlay.beGone()
+            fullscreenToggled(false)
+        }
+    }
+
+    private fun revealUnlockButtonTemporarily() {
+        mUnlockHideHandler.removeCallbacksAndMessages(null)
+        binding.videoUnlockBtn.beVisible()
+        binding.videoUnlockBtn.animate().alpha(1f).setDuration(150).start()
+        mUnlockHideHandler.postDelayed({
+            if (mIsScreenLocked) {
+                binding.videoUnlockBtn.animate().alpha(0f).setDuration(250).withEndAction {
+                    if (mIsScreenLocked) binding.videoUnlockBtn.beGone()
+                }.start()
+            }
+        }, 3000L)
+    }
+
     private fun toggleFullscreen() {
+        if (mIsScreenLocked) {
+            revealUnlockButtonTemporarily()
+            return
+        }
         if (!videoGestureHelper.wasLongPressHandled()) {
             fullscreenToggled(!mIsFullscreen)
         } else {
@@ -660,6 +727,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.bottomVideoTimeHolder.videoTogglePlayPause,
             binding.bottomVideoTimeHolder.videoNextFile,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
+            binding.bottomVideoTimeHolder.videoToggleLock,
+            binding.bottomVideoTimeHolder.videoToggleOrientation,
             binding.bottomVideoTimeHolder.videoToggleMute,
             binding.bottomVideoTimeHolder.videoCurrTime,
             binding.bottomVideoTimeHolder.videoSeekbar,
@@ -674,6 +743,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.bottomVideoTimeHolder.videoPrevFile,
             binding.bottomVideoTimeHolder.videoNextFile,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
+            binding.bottomVideoTimeHolder.videoToggleLock,
+            binding.bottomVideoTimeHolder.videoToggleOrientation,
             binding.bottomVideoTimeHolder.videoToggleMute,
             binding.bottomVideoTimeHolder.videoCurrTime,
             binding.bottomVideoTimeHolder.videoDuration,

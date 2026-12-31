@@ -17,6 +17,8 @@ class SplashActivity : BaseSplashActivity() {
         } else {
             if (config.appRunCount == 0) {
                 config.wereFavoritesMigrated = true
+                config.primaryColor = 0xFFF57C00.toInt()
+                config.appIconColor = 0xFFF57C00.toInt()
                 launchActivity()
             } else {
                 config.wereFavoritesMigrated = true

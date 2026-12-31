@@ -445,7 +445,12 @@
     <string name="vault_restore_all_confirm">Restore all %d encrypted items back to their original folders?</string>
     <string name="vault_restore_single_done">Restored: %s</string>
     <string name="vault_restore_batch_done">Restored %d items to original folders</string>
+    <string name="vault_restore_and_cleaned_done">Restored %d items and removed empty vault folder</string>
     <string name="vault_restore_batch_partial">Restored %1$d, failed %2$d (%3$s)</string>
+    <string name="video_toggle_landscape">Toggle landscape / portrait</string>
+    <string name="video_screen_lock">Lock screen controls</string>
+    <string name="video_screen_unlock">Unlock screen controls</string>
+    <string name="video_screen_locked_toast">Screen locked. Tap the lock icon to unlock.</string>
     <string name="vault_delete_confirm_title">Delete vault \"%s\"</string>
     <string name="vault_delete_restore_first">Restore all files to gallery first, then delete vault</string>
     <string name="vault_delete_destroy_all">Permanently destroy vault and all encrypted files</string>

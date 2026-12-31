@@ -3,6 +3,8 @@
 package org.fossify.gallery.fragments
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Point
@@ -180,6 +182,24 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             bottomVideoTimeHolder.videoToggleMute.setOnClickListener {
                 mConfig.muteVideos = !mConfig.muteVideos
                 updatePlayerMuteState(showToast = true)
+            }
+            bottomVideoTimeHolder.videoToggleOrientation.setOnClickListener {
+                val hostActivity = getActivity() ?: return@setOnClickListener
+                val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                hostActivity.requestedOrientation = if (isLand) {
+                    SCREEN_ORIENTATION_PORTRAIT
+                } else {
+                    SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
+            }
+            bottomVideoTimeHolder.videoToggleLock.setOnClickListener {
+                setScreenLocked(true)
+            }
+            videoLockOverlay.setOnClickListener {
+                revealUnlockButtonTemporarily()
+            }
+            videoUnlockBtn.setOnClickListener {
+                setScreenLocked(false)
             }
 
             videoSurfaceFrame.controller.settings.swallowDoubleTaps = true
@@ -640,6 +660,40 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         TODO("Panorama is not yet implemented.")
     }
 
+    private var mIsScreenLocked = false
+    private val mUnlockHideHandler = Handler()
+
+    private fun setScreenLocked(locked: Boolean) {
+        mIsScreenLocked = locked
+        mUnlockHideHandler.removeCallbacksAndMessages(null)
+        if (locked) {
+            if (!mIsFullscreen) {
+                listener?.fragmentClicked()
+            }
+            binding.videoLockOverlay.beVisible()
+            revealUnlockButtonTemporarily()
+            activity?.toast(R.string.video_screen_locked_toast)
+        } else {
+            binding.videoLockOverlay.beGone()
+            if (mIsFullscreen) {
+                listener?.fragmentClicked()
+            }
+        }
+    }
+
+    private fun revealUnlockButtonTemporarily() {
+        mUnlockHideHandler.removeCallbacksAndMessages(null)
+        binding.videoUnlockBtn.beVisible()
+        binding.videoUnlockBtn.animate().alpha(1f).setDuration(150).start()
+        mUnlockHideHandler.postDelayed({
+            if (mIsScreenLocked && isAdded) {
+                binding.videoUnlockBtn.animate().alpha(0f).setDuration(250).withEndAction {
+                    if (mIsScreenLocked && isAdded) binding.videoUnlockBtn.beGone()
+                }.start()
+            }
+        }, 3000L)
+    }
+
     override fun fullscreenToggled(isFullscreen: Boolean) {
         mIsFullscreen = isFullscreen
 
@@ -649,6 +703,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             binding.bottomVideoTimeHolder.videoDuration,
             binding.bottomVideoTimeHolder.videoTogglePlayPause,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
+            binding.bottomVideoTimeHolder.videoToggleLock,
+            binding.bottomVideoTimeHolder.videoToggleOrientation,
             binding.bottomVideoTimeHolder.videoToggleMute
         ).forEach {
             it.isClickable = !mIsFullscreen
@@ -823,6 +879,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         if (!mWasVideoStarted) {
             binding.videoPlayOutline.beGone()
             mPlayPauseButton.beVisible()
+            binding.bottomVideoTimeHolder.videoToggleLock.beVisible()
+            binding.bottomVideoTimeHolder.videoToggleOrientation.beVisible()
             binding.bottomVideoTimeHolder.videoToggleMute.beVisible()
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.beVisible()
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.text =

@@ -724,14 +724,21 @@ class VaultActivity : SimpleActivity() {
             ensureBackgroundThread {
                 try {
                     val out = VaultEngine.restoreItemToOriginal(this, vault.id, target, unlocked.secretKey)
+                    val vaultRemoved = VaultEngine.cleanupVaultIfEmpty(this, vault.id)
                     runOnUiThread {
-                        toast(getString(R.string.vault_restore_single_done, out.name))
-                        items.removeAll { it.id == target.id }
-                        imageItems.removeAt(currentIndex)
-                        thumbCache.remove(target.id)
-                        mediaAdapter.notifyDataSetChanged()
-                        renderCurrentState()
-                        loadAt(currentIndex)
+                        if (vaultRemoved) {
+                            dialog.dismiss()
+                            toast(getString(R.string.vault_restore_and_cleaned_done, 1), Toast.LENGTH_LONG)
+                            returnToVaultList()
+                        } else {
+                            toast(getString(R.string.vault_restore_single_done, out.name))
+                            items.removeAll { it.id == target.id }
+                            imageItems.removeAt(currentIndex)
+                            thumbCache.remove(target.id)
+                            mediaAdapter.notifyDataSetChanged()
+                            renderCurrentState()
+                            loadAt(currentIndex)
+                        }
                     }
                 } catch (t: Throwable) {
                     runOnUiThread {
@@ -805,9 +812,16 @@ class VaultActivity : SimpleActivity() {
                     setBusy(true, getString(R.string.encrypted_batch_progress, idx + 1, targets.size), idx + 1, targets.size)
                 }
             }
+            val vaultRemoved = if (ok > 0) VaultEngine.cleanupVaultIfEmpty(this, vault.id) else false
             runOnUiThread {
                 setBusy(false, "", 0, 0)
-                if (activeVault?.id == vault.id) {
+                if (vaultRemoved) {
+                    if (activeVault?.id == vault.id) {
+                        returnToVaultList()
+                    } else {
+                        reloadVaultList()
+                    }
+                } else if (activeVault?.id == vault.id) {
                     items.removeAll { restoredIds.contains(it.id) }
                     restoredIds.forEach { thumbCache.remove(it) }
                     exitSelectionMode()
@@ -816,10 +830,10 @@ class VaultActivity : SimpleActivity() {
                 } else {
                     reloadVaultList()
                 }
-                val msg = if (fail == 0) {
-                    getString(R.string.vault_restore_batch_done, ok)
-                } else {
-                    getString(R.string.vault_restore_batch_partial, ok, fail, lastErr)
+                val msg = when {
+                    fail > 0 -> getString(R.string.vault_restore_batch_partial, ok, fail, lastErr)
+                    vaultRemoved -> getString(R.string.vault_restore_and_cleaned_done, ok)
+                    else -> getString(R.string.vault_restore_batch_done, ok)
                 }
                 toast(msg, Toast.LENGTH_LONG)
             }

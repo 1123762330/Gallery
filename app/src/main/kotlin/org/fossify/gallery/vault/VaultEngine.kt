@@ -483,6 +483,23 @@ object VaultEngine {
         deleteItemFiles(itemsDir(context, vaultId), itemId)
     }
 
+    /** Removes the vault directory automatically when all items inside have been decrypted/removed. */
+    fun cleanupVaultIfEmpty(context: Context, vaultId: String): Boolean {
+        val dir = vaultDir(context, vaultId)
+        if (!dir.exists()) return true
+        val itemsFolder = File(dir, ITEMS_DIR)
+        val remaining = itemsFolder.listFiles()?.any {
+            it.isFile && (it.name.endsWith(".vmeta") || it.name.endsWith(".vdata"))
+        } == true
+        if (remaining) return false
+        File(dir, ITEMS_DIR).listFiles()?.forEach { FastFileShredder.shredFile(it, null) }
+        File(dir, VERIFY_FILE).let { FastFileShredder.shredFile(it, null) }
+        File(dir, VAULT_JSON_FILE).delete()
+        dir.deleteRecursively()
+        VaultSession.lockVault(vaultId)
+        return true
+    }
+
     fun deleteVault(context: Context, vaultId: String, restoreFirst: Boolean, key: SecretKey?) {
         if (restoreFirst && key != null) {
             val items = listItems(context, vaultId, key)
